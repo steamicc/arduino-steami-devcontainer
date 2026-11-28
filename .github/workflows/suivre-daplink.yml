@@ -43,7 +43,7 @@
 # Le ruleset d'organisation (Default_Ruleset) n'est jamais lu ni modifié.
 #
 # Prérequis : secrets RELEASE_APP_ID et RELEASE_APP_SECRET ; App installée
-# sur ce dépôt (Contents, Pull requests et Actions en écriture) ; « Allow auto-merge »
+# sur ce dépôt (Contents, Pull requests, Actions et Workflows en écriture) ; « Allow auto-merge »
 # et le squash autorisés ; ruleset « CI verte avant fusion » sur main, sans
 # acteur de contournement.
 #
@@ -99,13 +99,17 @@ jobs:
           private-key: ${{ secrets.RELEASE_APP_SECRET }}
           permission-contents: write
           permission-pull-requests: write
+          # Workflows : la garde de fusion auto rebase sur main une PR en retard
+          # (gh pr update-branch --rebase) ; si main a reçu des changements de
+          # .github/workflows/, GitHub refuse ce push sans cette permission.
+          permission-workflows: write
           # La garde de fusion auto relance une fois un check exigé rouge (gh run rerun).
           permission-actions: write
 
       - name: Explique l'échec du jeton
         if: failure() && steps.app.outcome == 'failure'
         run: |
-          echo "::error::Impossible d'obtenir un jeton de l'App avec RELEASE_APP_ID et RELEASE_APP_SECRET. Vérifiez que l'App est installée sur steamicc/arduino-steami-devcontainer avec Contents, Pull requests et Actions en écriture, et que la clé privée est bien celle de cette App."
+          echo "::error::Impossible d'obtenir un jeton de l'App avec RELEASE_APP_ID et RELEASE_APP_SECRET. Vérifiez que l'App est installée sur steamicc/arduino-steami-devcontainer avec Contents, Pull requests, Actions et Workflows en écriture, et que la clé privée est bien celle de cette App."
           exit 1
 
       # Le jeton de l'App reste dans la configuration git : le push l'utilise.

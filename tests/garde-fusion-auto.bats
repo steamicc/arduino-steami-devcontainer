@@ -70,6 +70,12 @@ jeton_actions() {
   grep -qxF '          permission-actions: write' "$RACINE/.github/workflows/$1"
 }
 
+# La garde rebase une PR en retard (gh pr update-branch --rebase) : sans la
+# permission Workflows, GitHub refuse ce push si main a changé un workflow.
+jeton_workflows() {
+  grep -qxF '          permission-workflows: write' "$RACINE/.github/workflows/$1"
+}
+
 @test "suivre-paquet : la fusion automatique passe par la garde commune, avec les deux checks exigés" {
   appel_de_la_garde suivre-paquet.yml
 }
@@ -86,6 +92,10 @@ jeton_actions() {
   jeton_actions suivre-paquet.yml
 }
 
+@test "suivre-paquet : le jeton de l'App peut rebaser une PR en retard (workflows: write)" {
+  jeton_workflows suivre-paquet.yml
+}
+
 @test "suivre-daplink : la fusion automatique passe par la garde commune, avec les deux checks exigés" {
   appel_de_la_garde suivre-daplink.yml
 }
@@ -100,6 +110,10 @@ jeton_actions() {
 
 @test "suivre-daplink : le jeton de l'App peut relancer un check rouge (actions: write)" {
   jeton_actions suivre-daplink.yml
+}
+
+@test "suivre-daplink : le jeton de l'App peut rebaser une PR en retard (workflows: write)" {
+  jeton_workflows suivre-daplink.yml
 }
 
 @test "publier-image : la fusion automatique passe par la garde commune, avec les deux checks exigés" {
@@ -120,7 +134,7 @@ jeton_actions() {
 }
 
 @test "publier-image : le jeton de l'App garde la permission Workflows (gh pr update-branch)" {
-  grep -qxF '          permission-workflows: write' "$RACINE/.github/workflows/publier-image.yml"
+  jeton_workflows publier-image.yml
 }
 
 # Juste après « gh pr update-branch », l'API peut encore donner l'ancien SHA,
