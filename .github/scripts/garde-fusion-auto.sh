@@ -11,15 +11,20 @@
 #   4. chaque contexte donné est exigé sur la branche par défaut (lue sur le dépôt) ;
 #   5. current_user_can_bypass vaut « never » sur chaque ruleset qui porte des checks ;
 #   6. PR ouverte, hors brouillon, sans l'étiquette « garder-ouverte » ;
-#   7. fusion auto déjà activée : lecture des checks exigés sur le SHA de tête,
-#      une seule relance d'un check rouge, puis échec du run ;
+#   7. fusion auto déjà activée : lecture des checks exigés sur le SHA de tête ;
+#      si l'un est rouge et que la tête est en retard sur la branche par défaut,
+#      rebase de la branche (gh pr update-branch --rebase), les checks repartent
+#      sur la nouvelle tête ; sinon une seule relance du check rouge, puis échec
+#      du run ;
 #   8. sinon : gh pr merge --auto --squash.
 #
 # Codes de sortie :
-#   0  décision prise : fusion auto activée, déjà activée, checks relancés, ou PR
-#      laissée à un humain (::warning:: ou ::notice:: qui dit pourquoi) ;
+#   0  décision prise : fusion auto activée, déjà activée, checks relancés,
+#      branche rebasée, ou PR laissée à un humain (::warning:: ou ::notice:: qui
+#      dit pourquoi) ;
 #   1  anomalie à examiner (::error::) : fork, auteur étranger, API illisible,
-#      check encore rouge après une relance, activation refusée par GitHub ;
+#      check encore rouge après une relance, rebase ou activation refusés par
+#      GitHub ;
 #   2  appel incorrect (arguments, GH_TOKEN absent).
 #
 # Ce fichier est copié à l'identique dans plusieurs dépôts steamicc, et un test
@@ -65,7 +70,7 @@ echouer() {
   exit 1
 }
 # lire <variable> <arguments de gh api>... : met la réponse JSON dans <variable>.
-depot="" regles="" pages="" job=""
+depot="" regles="" pages="" job="" comparaison=""
 lire() {
   local __variable=$1 __json
   shift
@@ -157,7 +162,10 @@ if jq -e 'any(.labels[]?; .name == "garder-ouverte")' <<<"$etat" >/dev/null; the
 fi
 
 # 7. Fusion auto déjà activée : une PR dont un check exigé est rouge resterait
-#    bloquée sans signal. Une relance, puis échec du run du robot.
+#    bloquée sans signal. Si sa tête est en retard sur la branche par défaut, le
+#    rouge peut venir d'une base périmée : rebase, et les checks repartent sur la
+#    nouvelle tête (la relance unique repart donc de zéro). Sinon une relance,
+#    puis échec du run du robot.
 if jq -e '.autoMergeRequest != null' <<<"$etat" >/dev/null; then
   sha=$(jq -r '.headRefOid // ""' <<<"$etat")
   [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || echouer "SHA de tête introuvable."
@@ -186,6 +194,21 @@ if jq -e '.autoMergeRequest != null' <<<"$etat" >/dev/null; then
   done
 
   if [ "${#rouges[@]}" -gt 0 ]; then
+    # Retard lu par l'API compare (behind_by) : un nombre exact, calculé à la
+    # demande. mergeStateStatus ne vaut BEHIND que si le ruleset exige une
+    # branche à jour, et vaut BLOCKED dès qu'un check exigé est rouge.
+    lire comparaison "repos/$REPO/compare/$branche...$sha"
+    retard=$(jq -r '.behind_by // ""' <<<"$comparaison")
+    [[ "$retard" =~ ^[0-9]+$ ]] || echouer "retard de la tête sur $branche illisible (behind_by : « $retard »)."
+    if [ "$retard" -gt 0 ]; then
+      # Rebase et non commit de fusion : l'historique reste linéaire (commitlint).
+      if ! gh pr update-branch "$PR" -R "$REPO" --rebase </dev/null; then
+        echouer "fusion automatique activée, check(s) exigé(s) rouge(s) et branche en retard de $retard commit(s) sur $branche, mais le rebase a échoué (gh pr update-branch --rebase). Résoudre le conflit sur la branche de la PR, ou la fermer."
+      fi
+      echo "::warning::PR #$PR de $REPO : check(s) exigé(s) rouge(s) sur une tête en retard de $retard commit(s) : branche rebasée sur $branche, les checks repartent sur la nouvelle tête."
+      exit 0
+    fi
+    echo "PR #$PR : tête à jour sur $branche."
     a_relancer=()
     deja=""
     for rouge in "${rouges[@]}"; do
