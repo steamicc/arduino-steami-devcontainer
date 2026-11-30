@@ -4,7 +4,10 @@
 # en CI et à la publication) ; tous les COPY sont relatifs à ce dossier.
 #
 # Chaque version est figée à l'exacte : changer une version, c'est publier une
-# nouvelle image.
+# nouvelle image. Les versions des outils (STEAMI_PIO, STEAMI_BLE, et ststm32 /
+# framework-arduinoststm32 dans amorcage/platformio.ini) viennent d'outils.json
+# d'arduino-steami-lib, au tag du paquet : le workflow suivre-paquet.yml les
+# réécrit avec STEAMI_PAQUET.
 #
 # amd64 seulement (architecture de Codespaces).
 
@@ -22,9 +25,10 @@ LABEL org.opencontainers.image.source="https://github.com/steamicc/arduino-steam
 RUN [ "$(dpkg --print-architecture)" = amd64 ] \
     || { echo "Image amd64 seulement" >&2; exit 1; }
 
-# PlatformIO Core 6.1.19, dans son propre environnement virtuel, avec un lien
-# dans /usr/local/bin (le /etc/profile de Debian remet PATH à zéro dans les
-# shells de connexion). Pas de télémétrie, pas de vérification de version.
+# PlatformIO Core (version : STEAMI_PIO), dans son propre environnement
+# virtuel, avec un lien dans /usr/local/bin (le /etc/profile de Debian remet
+# PATH à zéro dans les shells de connexion). Pas de télémétrie, pas de
+# vérification de version.
 ENV PLATFORMIO_CORE_DIR=/opt/platformio \
     PLATFORMIO_SETTING_ENABLE_TELEMETRY=No \
     PLATFORMIO_SETTING_CHECK_PLATFORMIO_INTERVAL=36500
@@ -39,10 +43,13 @@ RUN set -eu; \
     chown vscode:vscode /opt/steami /opt/platformio; \
     ln -s /opt/steami/venv/bin/pio /usr/local/bin/pio
 USER vscode
+# Version de PlatformIO Core (une seule source : le smoke-test la relit, le
+# workflow suivre-paquet.yml la réécrit).
+ARG STEAMI_PIO=6.1.19
 RUN set -eu; \
     python -m venv /opt/steami/venv; \
-    /opt/steami/venv/bin/pip install --no-cache-dir platformio==6.1.19; \
-    [ "$(pio --version)" = "PlatformIO Core, version 6.1.19" ]
+    /opt/steami/venv/bin/pip install --no-cache-dir "platformio==${STEAMI_PIO}"; \
+    [ "$(pio --version)" = "PlatformIO Core, version ${STEAMI_PIO}" ]
 
 # Drivers : le paquet Arduino « STeaMi » (steamicc/arduino-steami), le même que
 # celui de l'Arduino IDE, au tag fixé par STEAMI_PAQUET (une seule source de
@@ -54,14 +61,16 @@ RUN git clone --depth 1 --branch "$STEAMI_PAQUET" \
     && grep -qx "version=${STEAMI_PAQUET#v}" /opt/steami/libs/STeaMi/library.properties
 
 # Définition de la carte : absente du paquet, copiée dans le dépôt de l'image
-# (copiée depuis boards/steami.json d'arduino-steami-lib v0.30.0, identique en
-# v0.34.0 ; à comparer avec le nouveau tag à chaque mise à jour du paquet, voir
-# CONTRIBUTING.md).
+# depuis boards/steami.json d'arduino-steami-lib, au tag du paquet (le workflow
+# suivre-paquet.yml la recopie avec STEAMI_PAQUET, voir CONTRIBUTING.md).
 COPY --chown=vscode:vscode boards /opt/steami/boards
 
-# Bibliothèque tierce : STM32duinoBLE 1.5.0, que le paquet déclare (depends) et
-# dont les exemples BLE ont besoin.
-RUN mkdir -p /opt/steami/libs && pio pkg install --storage-dir /opt/steami/libs -l stm32duino/STM32duinoBLE@1.5.0
+# Bibliothèque tierce : STM32duinoBLE, que le paquet déclare (depends) et dont
+# les exemples BLE ont besoin, à la version de STEAMI_BLE (une seule source : le
+# smoke-test la relit, le workflow suivre-paquet.yml la réécrit).
+ARG STEAMI_BLE=1.5.0
+RUN mkdir -p /opt/steami/libs \
+    && pio pkg install --storage-dir /opt/steami/libs -l "stm32duino/STM32duinoBLE@${STEAMI_BLE}"
 
 # Compilation d'amorçage : télécharge la plateforme, le framework et la
 # toolchain dans /opt/platformio ; le résultat de la compilation est jeté.

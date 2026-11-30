@@ -7,6 +7,9 @@ RACINE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 LIB=/opt/steami/libs/STeaMi
 # Le tag du paquet : la ligne « ARG STEAMI_PAQUET= » du Dockerfile, seule source.
 PAQUET=$(sed -n 's/^ARG STEAMI_PAQUET=//p' "$(dirname "${BASH_SOURCE[0]}")/source/Dockerfile")
+# Les versions d'outils : « ARG STEAMI_PIO= » et « ARG STEAMI_BLE= », de même.
+PIO=$(sed -n 's/^ARG STEAMI_PIO=//p' "$(dirname "${BASH_SOURCE[0]}")/source/Dockerfile")
+BLE=$(sed -n 's/^ARG STEAMI_BLE=//p' "$(dirname "${BASH_SOURCE[0]}")/source/Dockerfile")
 DAPLINK=$(sed -n 's/^ARG STEAMI_DAPLINK_RELEASE=//p' "$(dirname "${BASH_SOURCE[0]}")/source/Dockerfile")
 DAPLINK_SHA=$(sed -n 's/^ARG STEAMI_DAPLINK_SHA256=//p' "$(dirname "${BASH_SOURCE[0]}")/source/Dockerfile")
 TMP="$(mktemp -d)"
@@ -31,10 +34,19 @@ case "$EXEMPLES" in
   *) echec "STEAMI_SMOKE_EXEMPLES vaut representatif, tous ou aucun (obtenu : « $EXEMPLES »)" ;;
 esac
 
+[ -n "$PIO" ] && [ -n "$BLE" ] || echec "ARG STEAMI_PIO ou STEAMI_BLE introuvable dans le Dockerfile"
 command -v pio >/dev/null 2>&1 || echec "pio est introuvable"
-[ "$(pio --version)" = "PlatformIO Core, version 6.1.19" ] \
-  || echec "pio --version devrait afficher 6.1.19, obtenu : $(pio --version)"
-ok "PlatformIO 6.1.19"
+[ "$(pio --version)" = "PlatformIO Core, version $PIO" ] \
+  || echec "pio --version devrait afficher $PIO, obtenu : $(pio --version)"
+ok "PlatformIO $PIO"
+
+# STM32duinoBLE, installée à part (pio pkg install) : son library.properties
+# déclare son nom et sa version.
+BLE_PROPS=$(grep -lx 'name=STM32duinoBLE' /opt/steami/libs/*/library.properties 2>/dev/null | head -n1)
+[ -n "$BLE_PROPS" ] || echec "STM32duinoBLE introuvable dans /opt/steami/libs"
+grep -qx "version=$BLE" "$BLE_PROPS" \
+  || echec "STM32duinoBLE devrait être en version $BLE, obtenu : $(sed -n 's/^version=//p' "$BLE_PROPS")"
+ok "STM32duinoBLE $BLE"
 
 [ -n "$PAQUET" ] || echec "ARG STEAMI_PAQUET introuvable dans le Dockerfile"
 [ "$(git -C "$LIB" describe --tags 2>/dev/null)" = "$PAQUET" ] \

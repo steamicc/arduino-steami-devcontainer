@@ -100,6 +100,9 @@ APPEL
 @test "STEAMI_SMOKE_EXEMPLES absent, vide, representatif, tous ou aucun → accepté (suite du test)" {
   # Faux pio à la mauvaise version : le script s'arrête juste après la
   # vérification de la variable, sans dépendre des outils de la machine.
+  # La version attendue : ARG STEAMI_PIO du Dockerfile, comme le smoke-test.
+  PIO=$(sed -n 's/^ARG STEAMI_PIO=//p' "$SOURCE/Dockerfile")
+  [ -n "$PIO" ]
   printf '#!/bin/sh\necho "PlatformIO Core, version 0.0.0"\n' > "$BIN/pio"
   chmod +x "$BIN/pio"
   for valeur in absent "" representatif tous aucun; do
@@ -110,7 +113,7 @@ APPEL
     fi
     [ "$status" -eq 1 ]
     [[ "$stderr" != *"STEAMI_SMOKE_EXEMPLES"* ]]
-    [[ "$stderr" == *"pio --version devrait afficher 6.1.19"* ]]
+    [[ "$stderr" == *"pio --version devrait afficher $PIO"* ]]
   done
 }
 
