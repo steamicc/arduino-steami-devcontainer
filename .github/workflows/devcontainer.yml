@@ -16,8 +16,12 @@
 # Les deux jobs tournent toujours, sous les mêmes noms : le ruleset « CI
 # verte avant fusion » les exige sur chaque PR.
 #
-# Rien n'est construit sur main : devcontainer-publish.yml reconstruit,
-# teste et publie l'image au tag. Rien n'est publié ici.
+# Aucun push sur main ne construit : devcontainer-publish.yml reconstruit,
+# teste et publie l'image au tag. Rien n'est publié ici. Seul le cron du
+# lundi reconstruit main et relance le smoke-test complet, sans changement
+# du dépôt, pour attraper une dérive externe (registre PlatformIO,
+# dépendances que pip résout pour platformio, téléchargements GitHub, apt)
+# avant qu'elle ne bloque la prochaine publication.
 # Neutralisé dans les forks : le build de l'image est long et inutile.
 # =====================================================================
 name: devcontainer
@@ -28,6 +32,10 @@ on:
   # toujours l'image. La PR de suivre-paquet.yml n'en a pas besoin : ouverte
   # avec le jeton de l'App, elle déclenche pull_request.
   workflow_dispatch:
+  # Chaque lundi, sur main : construit toujours l'image (dérive externe, voir
+  # plus haut). Un échec n'arrête rien, il prévient avant la publication.
+  schedule:
+    - cron: "23 4 * * 1"
 
 # Un nouveau push sur une PR annule le run précédent de cette PR.
 concurrency:
