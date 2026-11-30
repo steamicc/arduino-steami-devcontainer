@@ -15,7 +15,10 @@ Toute vulnérabilité découverte dans ce projet est à signaler de manière res
 
 **Ne pas ouvrir d'issue publique.**
 
-Écrire plutôt aux mainteneurs, à [sebastien.nedjar@univ-amu.fr](mailto:sebastien.nedjar@univ-amu.fr).
+Utiliser plutôt l'un des moyens suivants :
+
+1. **Avis de sécurité GitHub** (à privilégier) : le bouton [Report a vulnerability](https://github.com/steamicc/arduino-steami-devcontainer/security/advisories/new) de l'onglet Security de ce dépôt.
+2. **Courriel** : écrire aux mainteneurs, à [sebastien.nedjar@univ-amu.fr](mailto:sebastien.nedjar@univ-amu.fr).
 
 Indiquer si possible :
 
