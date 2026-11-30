@@ -1,0 +1,27 @@
+# Dependabot : mises à jour de versions mensuelles, une PR groupée par
+# écosystème, en plus des correctifs de sécurité activés dans les réglages du
+# dépôt. Rien n'est fusionné automatiquement : chaque PR est relue à la main.
+# Commit et titre : « chore(deps): bump … ».
+#
+# GitHub Actions seulement. Non déclarés, volontairement :
+# - docker : le FROM et les ARG de .devcontainer/source/Dockerfile
+#   (STEAMI_PAQUET, STEAMI_PIO, STEAMI_BLE, release et sha256 DAPLink) sont
+#   suivis par les robots suivre-paquet et suivre-daplink, et l'image de base
+#   change par une PR humaine ;
+# - devcontainers : les devcontainer.json sont versionnés par publier-image.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      github-actions:
+        patterns: ["*"]
+    ignore:
+      # Une version majeure d'action se monte à la main, une PR par action.
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
