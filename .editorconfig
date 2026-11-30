@@ -1,0 +1,47 @@
+# EditorConfig : https://editorconfig.org
+# Reprend le style déjà en usage dans ce dépôt.
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.{sh,bats}]
+indent_style = space
+indent_size = 2
+
+# Commandes steami-* et scripts indentés de 4 espaces.
+[{.devcontainer/source/steami-*,.github/scripts/image-concernee.sh,.github/scripts/publier-image.sh,.github/scripts/suivre-daplink.sh}]
+indent_style = space
+indent_size = 4
+
+# Indenté de 2 espaces, comme smoke-test.sh, garde-fusion-auto.sh et suivre-paquet.sh.
+[.devcontainer/source/steami-historique.sh]
+indent_size = 2
+
+[tests/stubs/*]
+indent_style = space
+indent_size = 2
+
+[{*.py,Dockerfile}]
+indent_style = space
+indent_size = 4
+
+[*.{js,mjs,html,json,yml,yaml,cpp,h}]
+indent_style = space
+indent_size = 2
+
+[*.md]
+trim_trailing_whitespace = false
+
+# Fichiers tiers vendus tels quels (DAP.js) : on n'y touche pas.
+# LICENSE-dapjs est en CRLF.
+[.devcontainer/source/flasher/vendor/**]
+charset = unset
+end_of_line = unset
+insert_final_newline = unset
+trim_trailing_whitespace = unset
+indent_style = unset
+indent_size = unset
