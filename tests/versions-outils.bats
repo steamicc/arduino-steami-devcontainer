@@ -29,19 +29,27 @@ absent() {
   fi
 }
 
-# absente <chaîne> <fichier> : comme absent, pour une chaîne exacte (non vide).
+# version_entiere <version> : motif ERE de la version comme mot entier
+# (2.0.0 ne doit pas se trouver dans 12.0.0 ni dans 2.0.0.1).
+version_entiere() {
+  printf '(^|[^0-9.])%s([^0-9.]|$)' "${1//./\\.}"
+}
+
+# absente <version> <fichier> : comme absent, pour une version exacte (non vide).
 absente() {
   [ -n "$1" ] || { echo "chaîne vide"; return 1; }
-  if grep -nF -- "$1" "$2"; then
+  if grep -nE -- "$(version_entiere "$1")" "$2"; then
     echo "« $1 » trouvé dans $2"
     return 1
   fi
 }
 
-# une_fois <chaîne> <fichier> : la chaîne n'apparaît que sur une ligne.
+# une_fois <version> <fichier> : la version n'apparaît que sur une ligne.
 une_fois() {
   [ -n "$1" ] || { echo "chaîne vide"; return 1; }
-  [ "$(grep -cF -- "$1" "$2")" -eq 1 ] || { echo "« $1 » : $(grep -cF -- "$1" "$2") lignes dans $2"; return 1; }
+  local n
+  n=$(grep -cE -- "$(version_entiere "$1")" "$2")
+  [ "$n" -eq 1 ] || { echo "« $1 » : $n lignes dans $2"; return 1; }
 }
 
 @test "Dockerfile : ARG STEAMI_PIO et STEAMI_BLE, une fois chacun, versions exactes X.Y.Z" {
