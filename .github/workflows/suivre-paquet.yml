@@ -48,12 +48,16 @@
 # Si elle est déjà activée et qu'un check exigé est rouge, la garde le
 # relance une fois, puis fait échouer le run du robot s'il reste rouge.
 #
-# La fusion automatique n'est pas activée non plus si
-# `.devcontainer/source/boards/steami.json` diffère de celui
-# d'arduino-steami-lib au nouveau tag : il faut alors le reporter à la main
-# dans la PR. Pour une PR déjà ouverte, la comparaison se fait avec la
-# branche de la PR : une fois les différences reportées, le passage suivant
-# active la fusion automatique.
+# Dans le même commit que l'ARG, le robot reporte depuis arduino-steami-lib,
+# au même tag, les versions d'outils d'`outils.json` (ARG STEAMI_PIO et
+# STEAMI_BLE du Dockerfile, ststm32 et framework-arduinoststm32 dans
+# amorcage/platformio.ini) et copie `boards/steami.json` dans
+# `.devcontainer/source/boards/steami.json`
+# (.github/scripts/suivre-paquet.sh outils, tests/suivre-paquet.bats). Un
+# fichier absent à ce tag (releases antérieures à outils.json) ne change
+# rien ; un outils.json invalide fait échouer le run, sans PR. La fusion
+# automatique a lieu même si la carte change : le corps de la PR montre ses
+# différences, pour information.
 #
 # Pour garder la PR ouverte (fusion à la main), la passer en brouillon ou
 # lui mettre l'étiquette « garder-ouverte » : le robot ne réactive alors
@@ -195,26 +199,6 @@ jobs:
           else
             action=nouvelle
           fi
-          # La définition de la carte est une copie : la fusion automatique
-          # n'a lieu que si elle est identique à celle d'arduino-steami-lib au nouveau tag.
-          # PR déjà ouverte : on compare la copie de sa branche, où les
-          # différences ont pu être reportées ; sinon celle de main.
-          locale=.devcontainer/source/boards/steami.json
-          if [ "$action" = existante ]; then
-            git fetch --quiet --depth=1 origin "refs/heads/$branche"
-            git show "FETCH_HEAD:$locale" > "$RUNNER_TEMP/steami-pr.json"
-            locale="$RUNNER_TEMP/steami-pr.json"
-          fi
-          if contenu=$(gh api "repos/steamicc/arduino-steami-lib/contents/boards/steami.json?ref=$derniere" --jq .content 2>/dev/null); then
-            if printf '%s' "$contenu" | base64 -d | diff - "$locale"; then
-              boards=identique
-            else
-              boards=different
-            fi
-          else
-            boards=inconnu
-          fi
-          echo "boards/steami.json par rapport à arduino-steami-lib $derniere : $boards"
           {
             echo "action=$action"
             echo "pr=$pr"
@@ -222,7 +206,6 @@ jobs:
             echo "actuel=$actuel"
             echo "derniere=$derniere"
             echo "branche=$branche"
-            echo "boards=$boards"
           } >> "$GITHUB_OUTPUT"
 
       # PR en conflit avec main (une version plus récente de la même ligne ARG a
@@ -237,6 +220,10 @@ jobs:
           gh pr close "$FERMER" --delete-branch \
             --comment "En conflit avec main : cette PR est fermée, le robot en rouvre une depuis main."
 
+      # Versions d'outils (outils.json) et carte (boards/steami.json)
+      # d'arduino-steami-lib au même tag, dans le même commit que l'ARG.
+      # « - » : fichier absent à ce tag, rien à reporter. Le résumé des
+      # changements (outils.md, carte.diff) sert au corps de la PR.
       - name: Crée la branche et met à jour l'ARG
         if: steps.comparaison.outputs.action == 'nouvelle'
         env:
@@ -252,7 +239,16 @@ jobs:
           git switch -c "$BRANCHE"
           sed -i "s/^ARG STEAMI_PAQUET=.*/ARG STEAMI_PAQUET=$DERNIERE/" .devcontainer/source/Dockerfile
           grep -qx "ARG STEAMI_PAQUET=$DERNIERE" .devcontainer/source/Dockerfile
-          git commit -am "chore: paquet arduino-steami $DERNIERE"
+          outils=$(.github/scripts/suivre-paquet.sh telecharger outils.json "$DERNIERE" "$RUNNER_TEMP/outils.json")
+          carte=$(.github/scripts/suivre-paquet.sh telecharger boards/steami.json "$DERNIERE" "$RUNNER_TEMP/steami.json")
+          .github/scripts/suivre-paquet.sh outils "$outils" "$carte" . > "$RUNNER_TEMP/outils.md"
+          echo "$outils" > "$RUNNER_TEMP/outils-source"
+          echo "$carte" > "$RUNNER_TEMP/carte-source"
+          git diff -- .devcontainer/source/boards/steami.json > "$RUNNER_TEMP/carte.diff"
+          git add .devcontainer/source/Dockerfile \
+            .devcontainer/source/amorcage/platformio.ini \
+            .devcontainer/source/boards/steami.json
+          git commit -m "chore: paquet arduino-steami $DERNIERE"
           git push origin "$BRANCHE"
 
       # Ouverte avec le jeton de l'App : devcontainer.yml se déclenche sur la PR.
@@ -264,21 +260,39 @@ jobs:
           ACTUEL: ${{ steps.comparaison.outputs.actuel }}
           DERNIERE: ${{ steps.comparaison.outputs.derniere }}
           BRANCHE: ${{ steps.comparaison.outputs.branche }}
-          BOARDS: ${{ steps.comparaison.outputs.boards }}
         run: |
           set -euo pipefail
-          if [ "$BOARDS" = identique ]; then
-            fusion="La fusion automatique (squash) est activée si le dépôt a un ruleset qui exige la CI verte : cette PR est alors fusionnée dès que \`devcontainer.yml\` est au vert. \`.devcontainer/source/boards/steami.json\` est identique à celui d'arduino-steami-lib au nouveau tag."
+          lib="https://github.com/steamicc/arduino-steami-lib/blob/$DERNIERE"
+          if [ "$(cat "$RUNNER_TEMP/outils-source")" = - ]; then
+            outils="Pas de \`outils.json\` dans arduino-steami-lib $DERNIERE : versions d'outils inchangées."
+          elif [ -s "$RUNNER_TEMP/outils.md" ]; then
+            outils="Versions d'outils changées, d'après [\`outils.json\`]($lib/outils.json) d'arduino-steami-lib $DERNIERE :
+          $(cat "$RUNNER_TEMP/outils.md")"
           else
-            fusion="**Fusion automatique désactivée** : \`.devcontainer/source/boards/steami.json\` diffère de celui d'arduino-steami-lib au nouveau tag (ou n'a pas pu être lu). Reporter les différences dans cette PR (\`gh api \"repos/steamicc/arduino-steami-lib/contents/boards/steami.json?ref=$DERNIERE\" --jq .content | base64 -d | diff - .devcontainer/source/boards/steami.json\`) : le passage suivant du robot active alors la fusion automatique (sinon, la fusionner à la main une fois les vérifications au vert)."
+            outils="Versions d'outils inchangées ([\`outils.json\`]($lib/outils.json) d'arduino-steami-lib $DERNIERE)."
+          fi
+          if [ "$(cat "$RUNNER_TEMP/carte-source")" = - ]; then
+            carte="Pas de \`boards/steami.json\` dans arduino-steami-lib $DERNIERE : carte inchangée."
+          elif [ -s "$RUNNER_TEMP/carte.diff" ]; then
+            carte="La carte change : \`.devcontainer/source/boards/steami.json\` est recopiée depuis [\`boards/steami.json\`]($lib/boards/steami.json). Différences, pour information (elles ne bloquent pas la fusion automatique) :
+
+          \`\`\`diff
+          $(cat "$RUNNER_TEMP/carte.diff")
+          \`\`\`"
+          else
+            carte="Carte inchangée : \`.devcontainer/source/boards/steami.json\` est identique à [\`boards/steami.json\`]($lib/boards/steami.json)."
           fi
           cat > corps.md <<EOT
           Le paquet Arduino STeaMi a une nouvelle release : \`$DERNIERE\` (l'image utilise \`$ACTUEL\`).
           https://github.com/steamicc/arduino-steami/releases/tag/$DERNIERE
 
-          Cette PR change seulement \`ARG STEAMI_PAQUET\` dans \`.devcontainer/source/Dockerfile\`. Le smoke-test (devcontainer.yml) construit l'image et compile les exemples de référence sans réseau.
+          Cette PR change \`ARG STEAMI_PAQUET\` dans \`.devcontainer/source/Dockerfile\` et reporte, depuis arduino-steami-lib au même tag, les versions d'outils et la carte. Le smoke-test (devcontainer.yml) construit l'image et compile les exemples de référence sans réseau.
 
-          $fusion
+          $outils
+
+          $carte
+
+          La fusion automatique (squash) est activée si le dépôt a un ruleset qui exige la CI verte : cette PR est alors fusionnée dès que \`devcontainer.yml\` est au vert.
 
           La suite est automatique, une fois la PR fusionnée (CONTRIBUTING.md, « Publier une nouvelle image ») :
           1. le robot \`publier-image\` ouvre la PR « chore: image AAAA.MM.N » (ou s'en remet à sa PR d'image déjà ouverte) et active sa fusion automatique ;
@@ -332,12 +346,6 @@ jobs:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           APP_SLUG: ${{ steps.app.outputs.app-slug }}
           PR: ${{ steps.ouverture.outputs.pr || steps.comparaison.outputs.pr }}
-          BOARDS: ${{ steps.comparaison.outputs.boards }}
-          DERNIERE: ${{ steps.comparaison.outputs.derniere }}
         run: |
           set -euo pipefail
-          if [ "$BOARDS" != identique ]; then
-            echo "::warning::PR #$PR : fusion automatique non activée, car .devcontainer/source/boards/steami.json diffère de celui d'arduino-steami-lib $DERNIERE (ou n'a pas pu être lu). Reportez les différences dans la PR : le passage suivant du robot activera sa fusion automatique (ou fusionnez-la à la main une fois la CI au vert)."
-            exit 0
-          fi
           bash .github/scripts/garde-fusion-auto.sh "$GITHUB_REPOSITORY" "$PR" "$APP_SLUG" "tests des commandes" "build & smoke-test"
