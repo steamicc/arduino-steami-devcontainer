@@ -95,20 +95,37 @@ pr() { # état, logins des auteurs des commits ; EXTRA = champs JSON en plus
 
 VRAIE_RACINE="$BATS_TEST_DIRNAME/.."
 
+# Versions de départ de la copie, fixées ici : les tests ne dépendent pas des
+# versions du dépôt, que le robot change à chaque nouvel outils.json.
+PIO_FIXE=6.1.10
+STSTM32_FIXE=19.0.0
+FRAMEWORK_FIXE=4.20000.0
+BLE_FIXE=1.4.0
+
 # depot : copie du Dockerfile, de amorcage/platformio.ini et de la carte dans
-# un dépôt git temporaire ($DEPOT), tout committé.
+# un dépôt git temporaire ($DEPOT), versions d'outils ramenées aux valeurs
+# *_FIXE, tout committé.
 depot() {
   DEPOT="$BATS_TEST_TMPDIR/depot"
   mkdir -p "$DEPOT/.devcontainer/source/amorcage" "$DEPOT/.devcontainer/source/boards"
   cp "$VRAIE_RACINE/.devcontainer/source/Dockerfile" "$DEPOT/.devcontainer/source/Dockerfile"
   cp "$VRAIE_RACINE/.devcontainer/source/amorcage/platformio.ini" "$DEPOT/.devcontainer/source/amorcage/platformio.ini"
   cp "$VRAIE_RACINE/.devcontainer/source/boards/steami.json" "$DEPOT/.devcontainer/source/boards/steami.json"
-  git -C "$DEPOT" init -q
-  git -C "$DEPOT" add -A
-  git -C "$DEPOT" -c user.name=t -c user.email=t@example.invalid commit -qm initial
   DOCKERFILE="$DEPOT/.devcontainer/source/Dockerfile"
   INI="$DEPOT/.devcontainer/source/amorcage/platformio.ini"
   CARTE="$DEPOT/.devcontainer/source/boards/steami.json"
+  sed -i -e "s|^ARG STEAMI_PIO=.*|ARG STEAMI_PIO=$PIO_FIXE|" \
+         -e "s|^ARG STEAMI_BLE=.*|ARG STEAMI_BLE=$BLE_FIXE|" "$DOCKERFILE"
+  sed -i -e "s|^platform = ststm32@.*|platform = ststm32@$STSTM32_FIXE|" \
+         -e "s|^platform_packages = platformio/framework-arduinoststm32@.*|platform_packages = platformio/framework-arduinoststm32@$FRAMEWORK_FIXE|" "$INI"
+  # Chaque ligne existe une fois, à sa valeur fixe.
+  [ "$(grep -cxF "ARG STEAMI_PIO=$PIO_FIXE" "$DOCKERFILE")" -eq 1 ]
+  [ "$(grep -cxF "ARG STEAMI_BLE=$BLE_FIXE" "$DOCKERFILE")" -eq 1 ]
+  [ "$(grep -cxF "platform = ststm32@$STSTM32_FIXE" "$INI")" -eq 1 ]
+  [ "$(grep -cxF "platform_packages = platformio/framework-arduinoststm32@$FRAMEWORK_FIXE" "$INI")" -eq 1 ]
+  git -C "$DEPOT" init -q
+  git -C "$DEPOT" add -A
+  git -C "$DEPOT" -c user.name=t -c user.email=t@example.invalid commit -qm initial
 }
 
 # outils_json <pio> <ststm32> <framework> <ble> : un outils.json complet, avec
@@ -137,10 +154,20 @@ inchange() {
   [ -z "$(git -C "$DEPOT" status --porcelain)" ]
 }
 
+# autre_que <voulue> <actuelle> : <voulue>, ou bien <actuelle> au patch suivant
+# si les deux sont égales (pour qu'une version change toujours).
+autre_que() {
+  if [ "$1" != "$2" ]; then
+    echo "$1"
+  else
+    echo "${2%.*}.$((${2##*.} + 1))"
+  fi
+}
+
 @test "outils écrit STEAMI_PIO et STEAMI_BLE" {
   depot
-  grep -qx 'ARG STEAMI_PIO=6.1.19' "$DOCKERFILE"
-  grep -qx 'ARG STEAMI_BLE=1.5.0' "$DOCKERFILE"
+  grep -qxF "ARG STEAMI_PIO=$PIO_FIXE" "$DOCKERFILE"
+  grep -qxF "ARG STEAMI_BLE=$BLE_FIXE" "$DOCKERFILE"
   outils_json 6.1.20 20.0.1 4.30101.0 1.5.1
   run "$SCRIPT" outils "$OUTILS" - "$DEPOT"
   [ "$status" -eq 0 ]
@@ -169,15 +196,15 @@ inchange() {
   [ "$(git -C "$DEPOT" diff --name-only | LC_ALL=C sort | paste -sd' ')" = ".devcontainer/source/Dockerfile .devcontainer/source/amorcage/platformio.ini" ]
   [ "$(git -C "$DEPOT" diff -U0 | grep -c '^[-+][^-+]')" -eq 8 ]
   [ "$output" = "$(printf '%s\n' \
-    '- `platformio-core` : 6.1.19 → 6.1.20' \
-    '- `ststm32` : 20.0.0 → 20.0.1' \
-    '- `framework-arduinoststm32` : 4.30100.0 → 4.30101.0' \
-    '- `STM32duinoBLE` : 1.5.0 → 1.5.1')" ]
+    "- \`platformio-core\` : $PIO_FIXE → 6.1.20" \
+    "- \`ststm32\` : $STSTM32_FIXE → 20.0.1" \
+    "- \`framework-arduinoststm32\` : $FRAMEWORK_FIXE → 4.30101.0" \
+    "- \`STM32duinoBLE\` : $BLE_FIXE → 1.5.1")" ]
 }
 
 @test "outils : versions identiques, rien ne change et rien n'est listé" {
   depot
-  outils_json 6.1.19 20.0.0 4.30100.0 1.5.0
+  outils_json "$PIO_FIXE" "$STSTM32_FIXE" "$FRAMEWORK_FIXE" "$BLE_FIXE"
   run --separate-stderr "$SCRIPT" outils "$OUTILS" - "$DEPOT"
   [ "$status" -eq 0 ]
   [ -z "$output" ]
@@ -186,10 +213,10 @@ inchange() {
 
 @test "outils : une seule version changée, une seule ligne" {
   depot
-  outils_json 6.1.19 20.0.0 4.30100.0 1.5.1
+  outils_json "$PIO_FIXE" "$STSTM32_FIXE" "$FRAMEWORK_FIXE" 1.5.1
   run --separate-stderr "$SCRIPT" outils "$OUTILS" - "$DEPOT"
   [ "$status" -eq 0 ]
-  [ "$output" = '- `STM32duinoBLE` : 1.5.0 → 1.5.1' ]
+  [ "$output" = "- \`STM32duinoBLE\` : $BLE_FIXE → 1.5.1" ]
   [ "$(git -C "$DEPOT" diff --name-only)" = ".devcontainer/source/Dockerfile" ]
 }
 
@@ -197,7 +224,7 @@ inchange() {
   depot
   carte_json
   if cmp -s "$NOUVELLE_CARTE" "$CARTE"; then return 1; fi
-  outils_json 6.1.19 20.0.0 4.30100.0 1.5.0
+  outils_json "$PIO_FIXE" "$STSTM32_FIXE" "$FRAMEWORK_FIXE" "$BLE_FIXE"
   run "$SCRIPT" outils "$OUTILS" "$NOUVELLE_CARTE" "$DEPOT"
   [ "$status" -eq 0 ]
   cmp "$NOUVELLE_CARTE" "$CARTE"
@@ -310,6 +337,40 @@ inchange() {
   if git -C "$DEPOT" diff -U0 | grep -q 'DAPLINK'; then return 1; fi
   # STEAMI_PAQUET non plus : c'est le workflow qui l'écrit.
   if git -C "$DEPOT" diff -U0 | grep -q 'STEAMI_PAQUET'; then return 1; fi
+}
+
+@test "outils : après une vraie mise à jour des versions, toute la suite passe encore" {
+  # Ce que fait la PR du robot : les versions d'outils changent dans les vrais
+  # fichiers du dépôt. Aucun test ne doit dépendre des valeurs d'aujourd'hui,
+  # sinon le check « tests des commandes » bloque la PR, et toute la chaîne
+  # (image, starter, wiki) avec elle. Pas de récursion dans la copie.
+  if [ -n "${STEAMI_SUITE_COPIE:-}" ]; then
+    skip "déjà dans la copie du dépôt"
+  fi
+  COPIE="$BATS_TEST_TMPDIR/copie"
+  mkdir -p "$COPIE"
+  cp -a "$VRAIE_RACINE/." "$COPIE/"
+  local d="$COPIE/.devcontainer/source/Dockerfile" i="$COPIE/.devcontainer/source/amorcage/platformio.ini"
+  # Versions de la simulation ; si le dépôt y est déjà, la suivante (patch + 1).
+  pio=$(autre_que 6.1.20 "$(sed -n 's/^ARG STEAMI_PIO=//p' "$d")")
+  ststm32=$(autre_que 20.0.1 "$(sed -n 's/^platform = ststm32@//p' "$i")")
+  framework=$(autre_que 4.30101.0 "$(sed -n 's|^platform_packages = platformio/framework-arduinoststm32@||p' "$i")")
+  ble=$(autre_que 1.5.1 "$(sed -n 's/^ARG STEAMI_BLE=//p' "$d")")
+  outils_json "$pio" "$ststm32" "$framework" "$ble"
+  run --separate-stderr "$COPIE/.github/scripts/suivre-paquet.sh" outils "$OUTILS" - "$COPIE"
+  [ "$status" -eq 0 ]
+  # Les quatre versions ont bien changé dans la copie (sinon le test ne prouve rien).
+  [ "$(grep -c . <<<"$output")" -eq 4 ]
+  grep -qxF "ARG STEAMI_PIO=$pio" "$d"
+  grep -qxF "ARG STEAMI_BLE=$ble" "$d"
+  grep -qxF "platform = ststm32@$ststm32" "$i"
+  grep -qxF "platform_packages = platformio/framework-arduinoststm32@$framework" "$i"
+  STEAMI_SUITE_COPIE=1 run bats "$COPIE/tests/"
+  echo "$output" | grep -E '^not ok' || true
+  [ "$status" -eq 0 ]
+  # La suite a bien tourné, ce test seul sauté.
+  [ "$(grep -c '^ok .*toute la suite passe encore # skip' <<<"$output")" -eq 1 ]
+  [ "$(grep -c '^ok ' <<<"$output")" -gt 100 ]
 }
 
 @test "outils : usage incomplet refusé (sortie 2)" {
