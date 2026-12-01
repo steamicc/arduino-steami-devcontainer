@@ -11,11 +11,12 @@
 #
 # amd64 seulement (architecture de Codespaces).
 
-# Image de base des devcontainers Python 3.12 (Debian bookworm), épinglée sur
-# le digest de l'index multi-architecture. Elle fournit l'utilisateur vscode
-# (uid 1000), git, curl et sudo. Digest seul, sans le tag devant : la CLI
-# devcontainer ne sait pas lire la forme `tag@sha256:...`.
-FROM mcr.microsoft.com/devcontainers/python@sha256:589b65db720b03c96d721706005f176ff467ee879f92c2d137c04a537feffa56
+# Image de base des devcontainers Python 3.15 (Debian bookworm), étiquette
+# 3.15-bookworm (version d'image 3.3.4, Python 3.15.2), épinglée sur le digest
+# de l'index multi-architecture. Elle fournit l'utilisateur vscode (uid 1000),
+# git, curl et sudo. Digest seul, sans le tag devant : la CLI devcontainer ne
+# sait pas lire la forme `tag@sha256:...`.
+FROM mcr.microsoft.com/devcontainers/python@sha256:b8311f1315c58c26a06e05fb44fe3f649e1df1ecceb86646d8b9f6a95c94ad07
 
 # Rattache le paquet publié sur ghcr.io au dépôt de l'image.
 LABEL org.opencontainers.image.source="https://github.com/steamicc/arduino-steami-devcontainer" \
@@ -24,6 +25,15 @@ LABEL org.opencontainers.image.source="https://github.com/steamicc/arduino-steam
 # Refuse tout de suite une autre architecture plutôt que d'échouer au milieu.
 RUN [ "$(dpkg --print-architecture)" = amd64 ] \
     || { echo "Image amd64 seulement" >&2; exit 1; }
+
+# Version de Python (majeure.mineure) de l'image de base, celle de python3 et
+# du venv de PlatformIO (une seule source : le smoke-test la relit). Un nouveau
+# digest qui changerait de version mineure échoue ici. Le python3 de Debian
+# (/usr/bin/python3, tiré par mercurial et rsync dans l'image de base) reste
+# présent, mais rien de l'image ne s'en sert : /usr/local/bin passe avant.
+ARG STEAMI_PYTHON=3.15
+RUN [ "$(python3 -c 'import sys; print("%d.%d" % sys.version_info[:2])')" = "$STEAMI_PYTHON" ] \
+    || { echo "Python $STEAMI_PYTHON attendu, obtenu : $(python3 --version)" >&2; exit 1; }
 
 # PlatformIO Core (version : STEAMI_PIO), dans son propre environnement
 # virtuel, avec un lien dans /usr/local/bin (le /etc/profile de Debian remet

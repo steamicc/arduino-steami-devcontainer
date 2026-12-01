@@ -40,6 +40,29 @@ command -v pio >/dev/null 2>&1 || echec "pio est introuvable"
   || echec "pio --version devrait afficher $PIO, obtenu : $(pio --version)"
 ok "PlatformIO $PIO"
 
+# Utilisateur et Python du Codespace. PlatformIO tourne dans le venv
+# /opt/steami/venv, créé avec le Python de l'image de base (/usr/local/bin) :
+# python3, python, le venv et le python3 d'un shell de connexion doivent être
+# ce même interpréteur, à la version de « ARG STEAMI_PYTHON= » du Dockerfile,
+# et non le python3 de Debian (/usr/bin/python3, qui reste dans l'image).
+[ "$(id -un)" = vscode ] || echec "le smoke-test tourne en vscode, comme le Codespace (obtenu : $(id -un))"
+ok "utilisateur vscode"
+
+PYTHON=$(sed -n 's/^ARG STEAMI_PYTHON=//p' "$(dirname "${BASH_SOURCE[0]}")/source/Dockerfile")
+[ -n "$PYTHON" ] || echec "ARG STEAMI_PYTHON introuvable dans le Dockerfile"
+for py in python3 python /opt/steami/venv/bin/python; do
+  v=$("$py" -c 'import sys; print("%d.%d" % sys.version_info[:2])' 2>/dev/null)
+  [ "$v" = "$PYTHON" ] || echec "$py devrait être Python $PYTHON, obtenu : ${v:-introuvable}"
+done
+INTERPRETE=$(readlink -f "$(command -v python3)")
+[ "$INTERPRETE" != "$(readlink -f /usr/bin/python3 2>/dev/null)" ] \
+  || echec "python3 ne devrait pas être celui de Debian (/usr/bin/python3)"
+[ "$(readlink -f /opt/steami/venv/bin/python)" = "$INTERPRETE" ] \
+  || echec "le venv de PlatformIO devrait utiliser $INTERPRETE, obtenu : $(readlink -f /opt/steami/venv/bin/python)"
+[ "$(zsh -lc 'readlink -f "$(command -v python3)"' 2>/dev/null)" = "$INTERPRETE" ] \
+  || echec "dans un shell de connexion zsh, python3 devrait être $INTERPRETE"
+ok "Python $PYTHON ($INTERPRETE) : python3, venv de PlatformIO, shell de connexion"
+
 # STM32duinoBLE, installée à part (pio pkg install) : son library.properties
 # déclare son nom et sa version.
 BLE_PROPS=$(grep -lx 'name=STM32duinoBLE' /opt/steami/libs/*/library.properties 2>/dev/null | head -n1)
