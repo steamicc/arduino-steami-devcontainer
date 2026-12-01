@@ -350,21 +350,24 @@ autre_que() {
   COPIE="$BATS_TEST_TMPDIR/copie"
   mkdir -p "$COPIE"
   cp -a "$VRAIE_RACINE/." "$COPIE/"
-  local d="$COPIE/.devcontainer/source/Dockerfile" i="$COPIE/.devcontainer/source/amorcage/platformio.ini"
+  # Pas de variable « i » : le « run » à options de bats 1.8.2 (Debian, dans
+  # l'image) l'écrase (boucle sans « local » dans bats_version_lt).
+  local dockerfile="$COPIE/.devcontainer/source/Dockerfile"
+  local ini="$COPIE/.devcontainer/source/amorcage/platformio.ini"
   # Versions de la simulation ; si le dépôt y est déjà, la suivante (patch + 1).
-  pio=$(autre_que 6.1.20 "$(sed -n 's/^ARG STEAMI_PIO=//p' "$d")")
-  ststm32=$(autre_que 20.0.1 "$(sed -n 's/^platform = ststm32@//p' "$i")")
-  framework=$(autre_que 4.30101.0 "$(sed -n 's|^platform_packages = platformio/framework-arduinoststm32@||p' "$i")")
-  ble=$(autre_que 1.5.1 "$(sed -n 's/^ARG STEAMI_BLE=//p' "$d")")
+  pio=$(autre_que 6.1.20 "$(sed -n 's/^ARG STEAMI_PIO=//p' "$dockerfile")")
+  ststm32=$(autre_que 20.0.1 "$(sed -n 's/^platform = ststm32@//p' "$ini")")
+  framework=$(autre_que 4.30101.0 "$(sed -n 's|^platform_packages = platformio/framework-arduinoststm32@||p' "$ini")")
+  ble=$(autre_que 1.5.1 "$(sed -n 's/^ARG STEAMI_BLE=//p' "$dockerfile")")
   outils_json "$pio" "$ststm32" "$framework" "$ble"
   run --separate-stderr "$COPIE/.github/scripts/suivre-paquet.sh" outils "$OUTILS" - "$COPIE"
   [ "$status" -eq 0 ]
   # Les quatre versions ont bien changé dans la copie (sinon le test ne prouve rien).
   [ "$(grep -c . <<<"$output")" -eq 4 ]
-  grep -qxF "ARG STEAMI_PIO=$pio" "$d"
-  grep -qxF "ARG STEAMI_BLE=$ble" "$d"
-  grep -qxF "platform = ststm32@$ststm32" "$i"
-  grep -qxF "platform_packages = platformio/framework-arduinoststm32@$framework" "$i"
+  grep -qxF "ARG STEAMI_PIO=$pio" "$dockerfile"
+  grep -qxF "ARG STEAMI_BLE=$ble" "$dockerfile"
+  grep -qxF "platform = ststm32@$ststm32" "$ini"
+  grep -qxF "platform_packages = platformio/framework-arduinoststm32@$framework" "$ini"
   STEAMI_SUITE_COPIE=1 run bats "$COPIE/tests/"
   echo "$output" | grep -E '^not ok' || true
   [ "$status" -eq 0 ]
