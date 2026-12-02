@@ -43,6 +43,17 @@ L'image installe les extensions VS Code utiles aux élèves : **C/C++** (`ms-vsc
 
 Les tests, la construction locale, la publication d'une nouvelle image et la mise à jour du paquet des drivers sont décrits dans [CONTRIBUTING.md](CONTRIBUTING.md).
 
+## Financement
+
+Le développement de ce projet a été financé dans le cadre du projet I-NOVMICRO #2.
+
+> Opération soutenue par l'État dans le cadre de l'AMI Compétences et Métiers d'Avenir du Programme France 2030, opéré par la Caisse des Dépôts.
+
+<p>
+  <img src="https://raw.githubusercontent.com/steamicc/assets/main/financeurs/france-2030.png" alt="France 2030" height="80">
+  <img src="https://raw.githubusercontent.com/steamicc/assets/main/financeurs/banque-des-territoires-caisse-des-depots.png" alt="Banque des Territoires – Caisse des Dépôts" height="80">
+</p>
+
 ## Licence
 
 Voir [LICENSE](LICENSE). DAP.js 2.3.0 est embarqué dans `flasher/vendor` avec sa licence.
