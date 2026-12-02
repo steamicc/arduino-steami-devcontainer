@@ -55,7 +55,13 @@ class TestIntellisense(unittest.TestCase):
             "version": 4,
         }
         source = tmp / "raw.json"
-        source.write_text(json.dumps(brut), encoding="utf-8")
+        entete = (
+            "//\n"
+            "// !!! WARNING !!! AUTO-GENERATED FILE!\n"
+            "// PLEASE DO NOT MODIFY IT\n"
+            "//\n"
+        )
+        source.write_text(entete + json.dumps(brut), encoding="utf-8")
         return source, libs, framework, compiler
 
     def test_normalisation_complete(self) -> None:
@@ -108,7 +114,7 @@ class TestIntellisense(unittest.TestCase):
             tmp = Path(d)
             source, libs, framework, _ = self._decor(tmp)
             (framework / "cores" / "arduino" / "Arduino.h").unlink()
-            brut = json.loads(source.read_text(encoding="utf-8"))
+            brut = steami_intellisense._charger_jsonc(source.read_text(encoding="utf-8"))
             with self.assertRaisesRegex(ValueError, "Arduino.h"):
                 steami_intellisense.transformer_configuration(
                     brut,
@@ -122,7 +128,7 @@ class TestIntellisense(unittest.TestCase):
             tmp = Path(d)
             source, libs, framework, compiler = self._decor(tmp)
             compiler.unlink()
-            brut = json.loads(source.read_text(encoding="utf-8"))
+            brut = steami_intellisense._charger_jsonc(source.read_text(encoding="utf-8"))
             with self.assertRaisesRegex(ValueError, "compilerPath"):
                 steami_intellisense.transformer_configuration(
                     brut,
@@ -135,7 +141,7 @@ class TestIntellisense(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             tmp = Path(d)
             source, libs, framework, _ = self._decor(tmp)
-            brut = json.loads(source.read_text(encoding="utf-8"))
+            brut = steami_intellisense._charger_jsonc(source.read_text(encoding="utf-8"))
             brut["configurations"][0]["includePath"].append("/chemin/qui/nexiste/pas")
             brut["configurations"][0]["browse"]["path"].append("/autre/inexistant")
             res = steami_intellisense.transformer_configuration(

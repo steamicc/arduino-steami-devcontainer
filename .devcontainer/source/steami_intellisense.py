@@ -156,6 +156,12 @@ def transformer_configuration(
     }
 
 
+def _charger_jsonc(texte: str) -> dict:
+    """Charge le c_cpp_properties.json généré par PlatformIO (en-tête //)."""
+    lignes = [ligne for ligne in texte.splitlines() if not ligne.lstrip().startswith("//")]
+    return json.loads("\n".join(lignes))
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Génère /opt/steami/c_cpp_properties.json depuis PlatformIO."
@@ -176,7 +182,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
-    brut = json.loads(args.source.read_text(encoding="utf-8"))
+    brut = _charger_jsonc(args.source.read_text(encoding="utf-8"))
     resultat = transformer_configuration(
         brut,
         amorcage=args.amorcage,
