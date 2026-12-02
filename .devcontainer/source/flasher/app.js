@@ -4,6 +4,9 @@ import {
   decisionMiseAJour,
   estSteami,
   etatEncartApresDeconnexion,
+  URL_REGLES_UDEV,
+  TEXTE_ACCES_REFUSE,
+  choisirCarteAutorisee,
   etatWebUSB,
   lireFirmwareEpingle,
   lireVersionSteami,
@@ -13,6 +16,7 @@ import {
   texteEncart,
   texteMiseAJour,
 } from './support.js';
+import { resynchroniser } from './resynchro.js';
 
 const $ = (id) => document.getElementById(id);
 const VENDOR_ID_DAPLINK = 0x0d28;
@@ -20,6 +24,7 @@ const BAUDS = 115200;
 
 const tampon = new TamponLignes();
 let dap = null;
+let peripherique = null; // USBDevice de la connexion courante
 let boucle = null; // promesse de startSerialRead, jamais attendue au démarrage
 let programme = null; // contenu de /firmware.json, ou null
 let occupe = false;
@@ -82,8 +87,35 @@ async function verifierDaplink(device, connexion) {
   }
 }
 
+// Le message d'accès refusé s'accompagne d'un lien vers la page udev du wiki.
 function afficher(texte) {
   $('message').textContent = texte;
+  if (texte === TEXTE_ACCES_REFUSE) {
+    const lien = document.createElement('a');
+    lien.href = URL_REGLES_UDEV;
+    lien.target = '_blank';
+    lien.rel = 'noopener';
+    lien.textContent = 'Linux : accès à la carte';
+    $('message').append(' ', lien);
+  }
+}
+
+// Ferme une connexion, même à moitié ouverte : disconnect() de DAP.js ne ferme
+// rien si connect() a échoué en route, d'où le close() de l'appareil, qui rend
+// l'interface USB. La carte peut déjà être partie.
+async function fermer(connexion, appareil) {
+  await connexion?.disconnect().catch(() => {});
+  await appareil?.close().catch(() => {});
+}
+
+// La seule STeaMi déjà autorisée, sinon null : la fenêtre de choix est alors
+// ouverte. getDevices ne consomme pas l'activation du clic.
+async function carteAutorisee() {
+  try {
+    return choisirCarteAutorisee(await navigator.usb.getDevices?.());
+  } catch {
+    return null;
+  }
 }
 
 // Affiche le tampon (borné à 2000 lignes), au plus une fois par image.
@@ -103,11 +135,13 @@ function planifierConsole() {
 function majBoutons() {
   $('televerser').disabled = !dap || !programme || occupe;
   $('redemarrer').disabled = !dap || occupe;
+  $('deconnecter').disabled = !dap || occupe;
   $('connecter').disabled = occupe || !!dap || !usbPossible;
 }
 
 function etatNonConnectee() {
   dap = null;
+  peripherique = null;
   boucle = null;
   $('etat').textContent = 'Carte non connectée';
   $('progression').value = 0;
@@ -144,9 +178,16 @@ async function connecter() {
   if (dap || occupe) return; // déjà connectée : une seule boucle série à la fois
   occupe = true;
   majBoutons();
+  let device = null;
+  let nouvelle = null;
   try {
-    const device = await navigator.usb.requestDevice({ filters: [{ vendorId: VENDOR_ID_DAPLINK }] });
-    const nouvelle = new DAPjs.DAPLink(new DAPjs.WebUSB(device));
+    device =
+      (await carteAutorisee()) ??
+      (await navigator.usb.requestDevice({ filters: [{ vendorId: VENDOR_ID_DAPLINK }] }));
+    // Un onglet fermé en pleine lecture série laisse une réponse dans la file
+    // du DAPLink : la connexion échouerait sur « Bad response ».
+    await resynchroniser(new DAPjs.WebUSB(device));
+    nouvelle = new DAPjs.DAPLink(new DAPjs.WebUSB(device));
     nouvelle.on(DAPjs.DAPLink.EVENT_PROGRESS, (p) => {
       $('progression').value = p;
     });
@@ -158,12 +199,33 @@ async function connecter() {
     await nouvelle.setSerialBaudrate(BAUDS);
     await verifierDaplink(device, nouvelle);
     dap = nouvelle;
+    peripherique = device;
     $('etat').textContent = 'Carte connectée';
     afficher('');
     demarrerSerie();
   } catch (err) {
+    // Connexion à moitié ouverte : la refermer, sinon l'interface reste prise
+    // et l'essai suivant croirait la carte utilisée par un autre onglet.
+    await fermer(nouvelle, device);
     afficher(messageErreur(err));
     etatNonConnectee();
+  } finally {
+    occupe = false;
+    majBoutons();
+  }
+}
+
+// Rend la carte (lecture série arrêtée, interface USB fermée) : un autre
+// onglet ou programme peut s'en servir.
+async function deconnecter() {
+  if (!dap || occupe) return;
+  occupe = true;
+  majBoutons();
+  try {
+    await arreterSerie();
+    await fermer(dap, peripherique);
+    etatNonConnectee();
+    afficher("Carte déconnectée : un autre onglet ou programme peut maintenant s'en servir.");
   } finally {
     occupe = false;
     majBoutons();
@@ -237,6 +299,7 @@ function afficherEncart() {
 }
 
 $('connecter').addEventListener('click', connecter);
+$('deconnecter').addEventListener('click', deconnecter);
 $('televerser').addEventListener('click', televerser);
 $('redemarrer').addEventListener('click', redemarrer);
 $('effacer').addEventListener('click', () => {
@@ -262,6 +325,13 @@ if (afficherEncart()) {
     etatNonConnectee();
   });
 }
+
+// Onglet fermé ou rechargé : libérer la carte sans attendre (au mieux ; la
+// resynchronisation de la connexion suivante couvre le reste).
+window.addEventListener('pagehide', () => {
+  if (dap) dap.stopSerialRead();
+  peripherique?.close().catch(() => {});
+});
 
 const epingleChargee = chargerEpingle();
 rafraichirBandeau();

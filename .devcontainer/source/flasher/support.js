@@ -9,6 +9,26 @@ export function etatWebUSB(nav, estFenetrePrincipale) {
   return 'ok';
 }
 
+// La fenêtre de choix a déjà donné l'accès au site : un refus vient du système
+// (Linux sans règle udev) ou d'un autre programme qui tient la carte.
+export const TEXTE_ACCES_REFUSE =
+  'Accès à la carte refusé par le système. Sous Linux, il manque sans doute la règle udev de la carte : ' +
+  'voir la page « Linux : accès à la carte » du wiki (lien ci-dessous). ' +
+  "Sinon, un autre programme ou onglet utilise la carte (Arduino IDE, wiki…) : fermez-le, puis réessayez.";
+
+// Page du wiki qui donne la règle udev, en lien sous le message d'accès refusé.
+export const URL_REGLES_UDEV = 'https://wiki.steami.cc/docs/software/linux-udev';
+
+const VENDOR_ID_STEAMI = 0x0d28;
+
+// La carte à reprendre sans ouvrir la fenêtre de choix : l'unique STeaMi déjà
+// autorisée (liste de navigator.usb.getDevices()), sinon null (aucune, ou
+// plusieurs : le lecteur choisit).
+export function choisirCarteAutorisee(appareils) {
+  const steami = (appareils ?? []).filter((appareil) => appareil?.vendorId === VENDOR_ID_STEAMI);
+  return steami.length === 1 ? steami[0] : null;
+}
+
 // Traduit les erreurs de Chrome (WebUSB et DAP.js) en français.
 export function messageErreur(err) {
   const nom = err?.name || '';
@@ -24,10 +44,20 @@ export function messageErreur(err) {
     return "Le navigateur interdit l'USB dans cet aperçu : ouvrir la page dans un onglet du navigateur.";
   }
   if (nom === 'SecurityError') {
-    return "Le navigateur indique : accès à la carte refusé. Autorisez l'USB pour ce site, puis réessayez.";
+    return TEXTE_ACCES_REFUSE;
   }
   if (nom === 'NetworkError' && /claim interface/i.test(message)) {
-    return 'La carte est déjà utilisée par un autre onglet ou un autre programme : fermez-le puis réessayez.';
+    return (
+      'La carte est déjà utilisée par un autre onglet ou un autre programme ' +
+      "(un onglet du wiki connecté, l'Arduino IDE…) : cliquez sur « Déconnecter » dans l'autre onglet, " +
+      'ou fermez-le, puis réessayez.'
+    );
+  }
+  if (/Bad response/i.test(message)) {
+    return (
+      'Le dialogue avec la carte est décalé : réessayez de vous connecter, la page le resynchronise. ' +
+      'Si cela persiste, débranchez la batterie et le câble, puis rebranchez-les.'
+    );
   }
   if (
     /transfer error|controlTransfer(In|Out)|transfer(In|Out)|device unavailable|disconnected/i.test(message)
