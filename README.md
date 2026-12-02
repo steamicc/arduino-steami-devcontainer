@@ -18,14 +18,15 @@ Les commandes disponibles dans le terminal :
 | `steami-televerser` | prépare l'envoi sur la carte : page « Téléverser » (Chrome ou Edge, avec console série) ou glisser-déposer de `.steami/firmware.bin` sur le lecteur STEAMI |
 | `steami-sauver ["message"]` | sauvegarde le travail sur GitHub |
 | `steami-serveur start\|stop\|status` | gère le serveur de la page « Téléverser » (port 8080) |
+| `steami-intellisense` | installe `.vscode/c_cpp_properties.json` (lancé automatiquement à la création du Codespace) |
 
 Exemples de référence : `LIS2MDL/BasicReader` et `BLE/BleBeacon` (ce dernier demande une V1a ou une V1b). Les noms s'écrivent comme dans le menu Exemples de l'Arduino IDE, mais la casse n'a pas d'importance : `lis2mdl/basicreader` fonctionne aussi.
 
 En fin de séance, arrêtez le Codespace (indicateur « Codespaces » en bas à gauche, puis « Stop Current Codespace » ; sans activité, il s'arrête seul au bout de 30 minutes par défaut) : un Codespace allumé consomme le quota.
 
-Le terminal est **zsh avec oh-my-zsh**. L'historique des commandes est conservé, même après l'arrêt du Codespace, dans `/workspaces/.zsh_history` (et `/workspaces/.bash_history` pour bash) : ce dossier est hors du dépôt, rien n'est commité. Le serveur SSH est présent : `gh codespace ssh` et `gh codespace logs` fonctionnent.
+Le terminal est **zsh avec oh-my-zsh** et la **complétion** des commandes `steami-*` (options décrites en français, composants et exemples `COMPOSANT/Exemple` insensibles à la casse, disponible aussi en bash). L'historique des commandes est conservé, même après l'arrêt du Codespace, dans `/workspaces/.zsh_history` (et `/workspaces/.bash_history` pour bash) : ce dossier est hors du dépôt, rien n'est commité. Le serveur SSH est présent : `gh codespace ssh` et `gh codespace logs` fonctionnent.
 
-L'image installe aussi **Copilot Chat sans complétion automatique** : l'élève écrit son code lui-même et Copilot ne répond que dans le chat, où il joue le rôle de tuteur cadré par les instructions du dépôt (`AGENTS.md`, `.github/copilot-instructions.md`).
+L'image installe les extensions VS Code utiles aux élèves : **C/C++** (`ms-vscode.cpptools`, avec IntelliSense pré-configuré hors ligne pour STM32duino, `STeaMi` et `STM32duinoBLE` et bouton de débogage natif masqué), les tâches en **barre d'état** (`actboy168.tasks`) et en **barre latérale** (`iulian-radu-at.vscode-tasks-sidebar`), **EditorConfig**, le **pack français**, ainsi que **Copilot Chat sans complétion automatique** (l'élève écrit son code lui-même et Copilot ne répond que dans le chat, où il joue le rôle de tuteur cadré par `AGENTS.md` et `.github/copilot-instructions.md`).
 
 ## Contenu du dépôt
 

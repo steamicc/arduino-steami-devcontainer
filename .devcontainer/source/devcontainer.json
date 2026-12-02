@@ -12,12 +12,25 @@
     "ghcr.io/devcontainers/features/sshd:1": {}
   },
   "remoteUser": "vscode",
+  // Installe .vscode/c_cpp_properties.json dans un projet STeaMi (ignoré par
+  // git) ; ne fait rien dans un dossier sans platformio.ini.
+  "postCreateCommand": "steami-intellisense",
   "customizations": {
     "vscode": {
       "extensions": [
         // Copilot Chat sert de tuteur ; ses réponses sont cadrées par
         // AGENTS.md et .github/copilot-instructions.md du dépôt.
-        "GitHub.copilot-chat"
+        "GitHub.copilot-chat",
+        // IntelliSense C/C++, complétion classique, navigation et $gcc.
+        "ms-vscode.cpptools",
+        // Boutons des tâches (.vscode/tasks.json) dans la barre d'état en bas.
+        "actboy168.tasks",
+        // Vue Tâches (.vscode/tasks.json) dans la barre latérale.
+        "iulian-radu-at.vscode-tasks-sidebar",
+        // Aligne l'éditeur sur le .editorconfig du dépôt.
+        "EditorConfig.EditorConfig",
+        // Interface VS Code en français.
+        "MS-CEINTL.vscode-language-pack-fr"
       ],
       "settings": {
         "terminal.integrated.profiles.linux": {
@@ -26,6 +39,19 @@
           }
         },
         "terminal.integrated.defaultProfile.linux": "zsh",
+        "files.associations": {
+          "*.ino": "cpp"
+        },
+        "files.watcherExclude": {
+          "**/.pio/**": true
+        },
+        // Complétion C++ classique active, mais bouton « Run/Debug C/C++ File »
+        // masqué : il lancerait g++ x86_64 au lieu de steami-compiler (STM32).
+        "C_Cpp.intelliSenseEngine": "default",
+        "C_Cpp.autocomplete": "default",
+        "C_Cpp.debugShortcut": false,
+        // La vue Tâches latérale ne montre que les tâches du dépôt (.vscode/tasks.json).
+        "vscodeTasksSidebar.taskSource": "workspace",
         // Pas de complétion automatique par Copilot : l'élève écrit son code,
         // Copilot ne répond que dans le chat.
         "github.copilot.enable": {

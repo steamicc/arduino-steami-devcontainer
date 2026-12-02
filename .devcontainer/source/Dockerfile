@@ -83,11 +83,14 @@ RUN mkdir -p /opt/steami/libs \
     && pio pkg install --storage-dir /opt/steami/libs -l "stm32duino/STM32duinoBLE@${STEAMI_BLE}"
 
 # Compilation d'amorçage : télécharge la plateforme, le framework et la
-# toolchain dans /opt/platformio ; le résultat de la compilation est jeté.
+# toolchain dans /opt/platformio, puis exporte le c_cpp_properties.json brut
+# généré par PlatformIO avant de jeter le projet temporaire.
 COPY --chown=vscode:vscode amorcage /tmp/amorcage
 RUN set -eu; \
     cd /tmp/amorcage; \
     pio run -e steami; \
+    pio project init --ide vscode --silent; \
+    cp .vscode/c_cpp_properties.json /opt/steami/c_cpp_properties.raw.json; \
     cd /; \
     rm -rf /tmp/amorcage
 USER root
@@ -102,7 +105,17 @@ RUN apt-get update \
 # couches lourdes pour que modifier une commande ne les reconstruise pas.
 COPY steami-commun.sh /usr/local/lib/steami/steami-commun.sh
 COPY steami_serveur.py /usr/local/lib/steami/steami_serveur.py
-COPY steami-exemples steami-compiler steami-copier steami-sauver steami-serveur steami-televerser /usr/local/bin/
+COPY steami_intellisense.py /usr/local/lib/steami/steami_intellisense.py
+COPY steami-exemples steami-compiler steami-copier steami-sauver steami-serveur steami-televerser steami-intellisense /usr/local/bin/
+
+# Configuration IntelliSense C/C++ (ms-vscode.cpptools) pré-générée pour la
+# carte STeaMi : inclut Arduino.h, STM32duino, STeaMi et STM32duinoBLE hors ligne.
+RUN set -eu; \
+    python3 /usr/local/lib/steami/steami_intellisense.py \
+      --source /opt/steami/c_cpp_properties.raw.json \
+      --sortie /opt/steami/c_cpp_properties.json; \
+    rm -f /opt/steami/c_cpp_properties.raw.json; \
+    chown vscode:vscode /opt/steami/c_cpp_properties.json
 
 # Page « Téléverser » (WebUSB + console série), servie par steami-serveur.
 # DAP.js 2.3.0 est embarqué dans flasher/vendor, sans CDN.
@@ -129,9 +142,18 @@ COPY first-run-notice.txt /usr/local/etc/vscode-dev-containers/first-run-notice.
 # zsh (avec oh-my-zsh, déjà installé dans l'image de base) est le shell de
 # vscode. Historique conservé : steami-historique.sh est lu par zsh (zshenv, donc
 # avant oh-my-zsh) et par bash (bash.bashrc, lu aussi par les shells de connexion
-# via /etc/profile).
+# via /etc/profile). Complétion des commandes steami-* installée pour zsh et bash.
 COPY steami-historique.sh /usr/local/lib/steami/steami-historique.sh
+COPY steami-completion.zsh /usr/local/lib/steami/steami-completion.zsh
+COPY steami-completion.bash /usr/local/lib/steami/steami-completion.bash
+COPY _steami /usr/local/share/zsh/site-functions/_steami
 RUN set -eu; \
     chsh -s /usr/bin/zsh vscode; \
+    chmod 644 /usr/local/share/zsh/site-functions/_steami; \
+    rm -f /home/vscode/.zcompdump*; \
     printf '%s\n' '[ -r /usr/local/lib/steami/steami-historique.sh ] && . /usr/local/lib/steami/steami-historique.sh' \
-      | tee -a /etc/zsh/zshenv /etc/bash.bashrc >/dev/null
+      | tee -a /etc/zsh/zshenv /etc/bash.bashrc >/dev/null; \
+    printf '%s\n' '[ -r /usr/local/lib/steami/steami-completion.zsh ] && . /usr/local/lib/steami/steami-completion.zsh' \
+      >> /etc/zsh/zshrc; \
+    printf '%s\n' '[ -r /usr/local/lib/steami/steami-completion.bash ] && . /usr/local/lib/steami/steami-completion.bash' \
+      >> /etc/bash.bashrc
