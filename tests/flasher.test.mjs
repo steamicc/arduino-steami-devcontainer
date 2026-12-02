@@ -8,6 +8,9 @@ import {
   decisionMiseAJour,
   estSteami,
   etatEncartApresDeconnexion,
+  URL_REGLES_UDEV,
+  TEXTE_ACCES_REFUSE,
+  choisirCarteAutorisee,
   etatWebUSB,
   lireFirmwareEpingle,
   lireVersionSteami,
@@ -58,7 +61,11 @@ test('messageErreur : messages de Chrome', () => {
   );
   assert.match(
     messageErreur({ name: 'SecurityError', message: 'Access denied.' }),
-    /accès à la carte refusé/,
+    /Accès à la carte refusé par le système/,
+  );
+  assert.equal(
+    messageErreur({ name: 'SecurityError', message: 'Access denied.' }),
+    TEXTE_ACCES_REFUSE,
   );
   assert.match(
     messageErreur({ name: 'SecurityError', message: 'Failed ... permissions policy ... usb' }),
@@ -66,8 +73,35 @@ test('messageErreur : messages de Chrome', () => {
   );
   assert.match(
     messageErreur({ name: 'NetworkError', message: 'Unable to claim interface.' }),
-    /utilisée par un autre onglet/,
+    /cliquez sur « Déconnecter » dans l'autre onglet/,
   );
+});
+
+test('TEXTE_ACCES_REFUSE : cite la règle udev et la page du wiki', () => {
+  assert.match(TEXTE_ACCES_REFUSE, /règle udev/);
+  assert.match(TEXTE_ACCES_REFUSE, /Linux : accès à la carte/);
+  assert.equal(URL_REGLES_UDEV, 'https://wiki.steami.cc/docs/software/linux-udev');
+});
+
+test('messageErreur : dialogue décalé avec le DAPLink (Bad response)', () => {
+  const texte = messageErreur(new Error('Bad response for 8 -> 17'));
+  assert.match(texte, /décalé/);
+  assert.match(texte, /réessayez de vous connecter/);
+  assert.match(texte, /débranchez la batterie et le câble/);
+  assert.ok(!texte.includes('Bad response'), texte);
+});
+
+test('choisirCarteAutorisee : une seule STeaMi autorisée, sinon null', () => {
+  const a = { vendorId: 0x0d28, serialNumber: '0839A' };
+  const b = { vendorId: 0x0d28, serialNumber: '0839B' };
+  const autre = { vendorId: 0x1234 };
+  assert.equal(choisirCarteAutorisee([a]), a);
+  assert.equal(choisirCarteAutorisee([autre, a]), a);
+  assert.equal(choisirCarteAutorisee([a, b]), null);
+  assert.equal(choisirCarteAutorisee([autre]), null);
+  assert.equal(choisirCarteAutorisee([]), null);
+  assert.equal(choisirCarteAutorisee(undefined), null);
+  assert.equal(choisirCarteAutorisee(null), null);
 });
 
 test('messageErreur : carte débranchée pendant un transfert', () => {
