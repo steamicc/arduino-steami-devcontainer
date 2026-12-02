@@ -1,0 +1,74 @@
+#compdef steami-exemples steami-compiler steami-copier steami-televerser steami-sauver steami-serveur steami-intellisense
+# Complétion zsh des commandes steami-* avec descriptions en français.
+
+_steami_composants() {
+  local lib="${STEAMI_LIB:-/opt/steami/libs/STeaMi}"
+  local -a comps
+  comps=( "${lib}"/examples/*(/N:t) )
+  (( ${#comps} )) || return 1
+  _wanted composants expl 'composant (filtre insensible à la casse)' \
+    compadd -M 'm:{a-zA-Z}={A-Za-z} l:|=* r:|=*' -a comps
+}
+
+_steami_exemples() {
+  local lib="${STEAMI_LIB:-/opt/steami/libs/STeaMi}"
+  local -a exs
+  local d
+  for d in "${lib}"/examples/*/*(/N); do
+    exs+=( "${d:h:t}/${d:t}" )
+  done
+  (( ${#exs} )) || return 1
+  _wanted exemples expl 'exemple COMPOSANT/Exemple (insensible à la casse)' \
+    compadd -M 'm:{a-zA-Z}={A-Za-z} r:|[/]=* l:|=* r:|=*' -a exs
+}
+
+_steami_serveur_actions() {
+  local -a actions
+  actions=(
+    'start:Démarrer le serveur de la page Téléverser (port 8080)'
+    'stop:Arrêter le serveur de la page Téléverser'
+    'status:Vérifier si le serveur tourne (0 si actif, 1 sinon)'
+  )
+  _describe -t actions 'action du serveur' actions
+}
+
+_steami() {
+  case "$service" in
+    steami-exemples)
+      _arguments -s \
+        '(- *)'{-h,--help}'[Afficher l'\''aide]' \
+        '1:composant à filtrer (optionnel):_steami_composants'
+      ;;
+    steami-compiler)
+      _arguments -s \
+        '(- *)'{-h,--help}'[Afficher l'\''aide]' \
+        '1:exemple COMPOSANT/Exemple (vide = votre programme src/):_steami_exemples'
+      ;;
+    steami-copier)
+      _arguments -s \
+        '(- *)'{-h,--help}'[Afficher l'\''aide]' \
+        '--remplacer[Écraser src/ même avec des modifications non sauvegardées]' \
+        '1:exemple COMPOSANT/Exemple à copier dans src/:_steami_exemples'
+      ;;
+    steami-televerser)
+      _arguments -s \
+        '(- *)'{-h,--help}'[Afficher l'\''aide]'
+      ;;
+    steami-sauver)
+      _arguments -s \
+        '(- *)'{-h,--help}'[Afficher l'\''aide]' \
+        '1:message de sauvegarde (entre guillemets, défaut \: « sauvegarde »): '
+      ;;
+    steami-serveur)
+      _arguments -s \
+        '(- *)'{-h,--help}'[Afficher l'\''aide]' \
+        '1:action:_steami_serveur_actions'
+      ;;
+    steami-intellisense)
+      _arguments -s \
+        '(- *)'{-h,--help}'[Afficher l'\''aide]'
+      ;;
+  esac
+}
+
+_steami "$@"

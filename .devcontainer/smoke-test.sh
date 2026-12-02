@@ -206,3 +206,70 @@ STEAMI_WORKSPACES="$TMP/absent" zsh -ic 'print -r -- $HISTFILE' 2>/dev/null | gr
 STEAMI_WORKSPACES="$TMP/absent" bash -ic 'echo "$HISTFILE"' 2>/dev/null | grep -qx "$HOME/.bash_history" \
   || echec "sans /workspaces, HISTFILE de bash devrait rester dans \$HOME"
 ok "sans /workspaces : historique inchangé"
+
+# Modèle IntelliSense C/C++ pré-généré dans l'image pour ms-vscode.cpptools.
+CPP_PROPS=/opt/steami/c_cpp_properties.json
+[ -s "$CPP_PROPS" ] || echec "modèle IntelliSense absent ou vide : $CPP_PROPS"
+python3 - "$CPP_PROPS" <<'PY' || echec "modèle IntelliSense invalide : $CPP_PROPS"
+import json, os, shlex, sys
+from pathlib import Path
+
+data = json.load(open(sys.argv[1], encoding="utf-8"))
+assert data.get("version") == 4, f"version attendue 4, obtenu {data.get('version')}"
+configs = data.get("configurations") or []
+assert configs and configs[0].get("name") == "STeaMi", "configuration STeaMi absente"
+cfg = configs[0]
+assert cfg.get("intelliSenseMode") == "linux-gcc-arm", f"mode inattendu : {cfg.get('intelliSenseMode')}"
+
+compiler = Path(shlex.split(cfg["compilerPath"])[0])
+assert compiler.is_file() and os.access(compiler, os.X_OK), f"compilateur non exécutable : {compiler}"
+
+includes = cfg.get("includePath") or []
+forced = cfg.get("forcedInclude") or []
+assert "${workspaceFolder}/src" in includes, "${workspaceFolder}/src absent"
+for p in includes + forced:
+    if p.startswith("${workspaceFolder}"):
+        continue
+    assert Path(p).exists(), f"chemin inexistant : {p}"
+
+reel_includes = [Path(p) for p in includes if not p.startswith("${workspaceFolder}")]
+for entete in ("Arduino.h", "STeaMi.h", "STM32duinoBLE.h", "Wire.h", "SPI.h"):
+    assert any((d / entete).is_file() for d in reel_includes), f"en-tête introuvable dans includePath : {entete}"
+assert any(Path(p).name == "Arduino.h" and Path(p).is_file() for p in forced), "Arduino.h absent de forcedInclude"
+
+defines = set(cfg.get("defines") or [])
+for macro in ("STM32WB55xx", "ARDUINO_STEAM32_WB55RG"):
+    assert any(d == macro or d.startswith(macro + "=") for d in defines), f"macro absente : {macro}"
+PY
+ok "modèle IntelliSense C/C++ (/opt/steami/c_cpp_properties.json)"
+
+# steami-intellisense installe .vscode/c_cpp_properties.json sans salir git
+# et ne fait rien hors projet PlatformIO.
+steami-intellisense || echec "steami-intellisense a échoué dans le projet d'amorçage"
+cmp -s "$CPP_PROPS" "$TMP/projet/.vscode/c_cpp_properties.json" \
+  || echec "steami-intellisense n'a pas copié le modèle dans .vscode/c_cpp_properties.json"
+mkdir -p "$TMP/vide"
+(cd "$TMP/vide" && steami-intellisense) || echec "steami-intellisense devrait sortir en 0 hors projet"
+[ ! -e "$TMP/vide/.vscode" ] || echec "steami-intellisense ne devrait rien créer hors projet"
+ok "steami-intellisense"
+
+# Complétion shell (zsh et bash) enregistrée pour toutes les commandes steami-*.
+[ -r /usr/local/share/zsh/site-functions/_steami ] \
+  || echec "complétion zsh absente : /usr/local/share/zsh/site-functions/_steami"
+zsh -fc '
+  autoload -Uz compinit
+  compinit -d "'"$TMP"'/zcompdump"
+  for cmd in steami-exemples steami-compiler steami-copier steami-televerser steami-sauver steami-serveur steami-intellisense; do
+    [ "${_comps[$cmd]:-}" = _steami ] || { echo "manquant en zsh : $cmd" >&2; exit 1; }
+  done
+' || echec "complétion zsh non enregistrée pour toutes les commandes steami-*"
+bash -ic '
+  for cmd in steami-exemples steami-compiler steami-copier steami-televerser steami-sauver steami-serveur steami-intellisense; do
+    complete -p "$cmd" >/dev/null 2>&1 || { echo "manquant en bash : $cmd" >&2; exit 1; }
+  done
+  COMP_WORDS=(steami-compiler lis2mdl/)
+  COMP_CWORD=1
+  _steami_compiler_complete
+  printf "%s\n" "${COMPREPLY[@]}" | grep -qx LIS2MDL/BasicReader
+' 2>/dev/null || echec "complétion bash invalide"
+ok "complétion shell (zsh et bash)"
