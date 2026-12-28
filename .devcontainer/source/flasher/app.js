@@ -17,6 +17,7 @@ import {
   texteMiseAJour,
 } from './support.js';
 import { resynchroniser } from './resynchro.js';
+import { lireSerie } from './serie.js';
 
 const $ = (id) => document.getElementById(id);
 const VENDOR_ID_DAPLINK = 0x0d28;
@@ -25,7 +26,7 @@ const BAUDS = 115200;
 const tampon = new TamponLignes();
 let dap = null;
 let peripherique = null; // USBDevice de la connexion courante
-let boucle = null; // promesse de startSerialRead, jamais attendue au démarrage
+let boucle = null; // lecture série en cours (lireSerie), null si arrêtée
 let programme = null; // contenu de /firmware.json, ou null
 let occupe = false;
 let usbPossible = true; // false quand WebUSB est indisponible (encart affiché)
@@ -140,6 +141,7 @@ function majBoutons() {
 }
 
 function etatNonConnectee() {
+  void boucle?.arreter();
   dap = null;
   peripherique = null;
   boucle = null;
@@ -149,16 +151,32 @@ function etatNonConnectee() {
 }
 
 function demarrerSerie() {
-  boucle = dap.startSerialRead(10).catch((err) => {
-    afficher(messageErreur(err));
-    etatNonConnectee();
-  });
+  boucle = lireSerie(dap, { recevoir, surErreur: perdre });
+}
+
+function recevoir(texte) {
+  tampon.ajouter(texte);
+  planifierConsole();
+}
+
+// La lecture série a échoué sans que la page l'ait arrêtée. La carte est
+// peut-être encore branchée : rendre l'interface USB, sinon la carte reste
+// prise par cet onglet. close() seul : après un transfert en échec, la réponse
+// qu'attend disconnect() de DAP.js peut ne jamais arriver. Boutons bloqués
+// jusque-là : ce close() ne doit pas fermer une nouvelle connexion.
+async function perdre(err) {
+  occupe = true;
+  majBoutons();
+  afficher(messageErreur(err));
+  await fermer(null, peripherique);
+  etatNonConnectee();
+  occupe = false;
+  majBoutons();
 }
 
 async function arreterSerie() {
   if (!boucle) return;
-  dap.stopSerialRead();
-  await boucle;
+  await boucle.arreter();
   boucle = null;
 }
 
@@ -190,10 +208,6 @@ async function connecter() {
     nouvelle = new DAPjs.DAPLink(new DAPjs.WebUSB(device));
     nouvelle.on(DAPjs.DAPLink.EVENT_PROGRESS, (p) => {
       $('progression').value = p;
-    });
-    nouvelle.on(DAPjs.DAPLink.EVENT_SERIAL_DATA, (donnees) => {
-      const lignes = tampon.ajouter(donnees);
-      if (lignes.length) planifierConsole();
     });
     await nouvelle.connect();
     await nouvelle.setSerialBaudrate(BAUDS);
@@ -318,9 +332,10 @@ $('maj-plus-tard').addEventListener('click', () => {
 });
 
 if (afficherEncart()) {
-  navigator.usb.addEventListener('disconnect', () => {
+  navigator.usb.addEventListener('disconnect', (evenement) => {
     etatMaj = etatEncartApresDeconnexion(etatMaj);
-    if (!dap) return;
+    // Une autre carte autorisée (une micro:bit, une seconde STeaMi) peut partir.
+    if (!dap || evenement.device !== peripherique) return;
     afficher('La carte a été débranchée.');
     etatNonConnectee();
   });
@@ -329,7 +344,7 @@ if (afficherEncart()) {
 // Onglet fermé ou rechargé : libérer la carte sans attendre (au mieux ; la
 // resynchronisation de la connexion suivante couvre le reste).
 window.addEventListener('pagehide', () => {
-  if (dap) dap.stopSerialRead();
+  void boucle?.arreter();
   peripherique?.close().catch(() => {});
 });
 
