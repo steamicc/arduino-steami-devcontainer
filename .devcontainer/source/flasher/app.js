@@ -6,6 +6,7 @@ import {
   etatEncartApresDeconnexion,
   URL_REGLES_UDEV,
   TEXTE_ACCES_REFUSE,
+  TEXTE_CARTE_MUETTE,
   choisirCarteAutorisee,
   etatWebUSB,
   lireFirmwareEpingle,
@@ -191,7 +192,9 @@ async function connecter() {
       (await navigator.usb.requestDevice({ filters: [{ vendorId: VENDOR_ID_DAPLINK }] }));
     // Un onglet fermé en pleine lecture série laisse une réponse dans la file
     // du DAPLink : la connexion échouerait sur « Bad response ».
-    await resynchroniser(new DAPjs.WebUSB(device));
+    // Sans réponse, ne pas continuer : connect() de DAP.js attendrait sans fin.
+    const { synchronisee } = await resynchroniser(new DAPjs.WebUSB(device));
+    if (!synchronisee) throw new Error(TEXTE_CARTE_MUETTE);
     nouvelle = new DAPjs.DAPLink(new DAPjs.WebUSB(device));
     nouvelle.on(DAPjs.DAPLink.EVENT_PROGRESS, (p) => {
       $('progression').value = p;
