@@ -21,7 +21,8 @@ export const DAP_INFO_VERSION = [0x00, 0x04];
 export const LECTURES_MAX = 8;
 
 // Attente maximale d'une réponse : un DAPLink qui ne répond plus ne doit pas
-// bloquer la connexion, qui échouera alors avec son propre message.
+// bloquer la page. L'appelant abandonne alors la connexion : DAP.js, lui,
+// attendrait la réponse sans fin.
 export const DELAI_REPONSE_MS = 500;
 
 // La réponse lue, ou null si rien n'arrive dans le délai. La lecture USB

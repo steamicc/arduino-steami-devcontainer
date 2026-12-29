@@ -16,6 +16,11 @@ export const TEXTE_ACCES_REFUSE =
   'voir la page « Linux : accès à la carte » du wiki (lien ci-dessous). ' +
   "Sinon, un autre programme ou onglet utilise la carte (Arduino IDE, wiki…) : fermez-le, puis réessayez.";
 
+// DAPLink muet, ou encore décalé après la resynchronisation (resynchro.js).
+export const TEXTE_CARTE_MUETTE =
+  'La carte ne répond pas : réessayez de vous connecter. ' +
+  'Si cela persiste, débranchez la batterie et le câble, puis rebranchez-les.';
+
 // Page du wiki qui donne la règle udev, en lien sous le message d'accès refusé.
 export const URL_REGLES_UDEV = 'https://wiki.steami.cc/docs/software/linux-udev';
 

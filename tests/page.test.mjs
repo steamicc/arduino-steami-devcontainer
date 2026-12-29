@@ -24,7 +24,7 @@ async function jusqua(condition, quoi) {
 // Carte DAPLink vue par WebUSB : une réponse par commande, dans l'ordre.
 function fausseCarte(serie) {
   const reponses = [];
-  const lecteurs = [];
+  let lecteurs = []; // lectures USB en attente
   const endpoints = ['in', 'out'].map((direction, i) => ({
     direction,
     endpointNumber: i + 1,
@@ -47,18 +47,26 @@ function fausseCarte(serie) {
     aEnvoyer: [], // octets écrits par le croquis, pas encore lus
     lectures: 0, // commandes de lecture série reçues
     enPanne: false,
+    muette: false, // reçoit les commandes, n'y répond pas
     ecrire(texte) {
       carte.aEnvoyer.push(...new TextEncoder().encode(texte));
     },
     async open() {
       carte.opened = true;
     },
+    // Annule les lectures en attente, comme le navigateur.
     async close() {
       carte.opened = false;
+      const annulees = lecteurs;
+      lecteurs = [];
+      for (const { reject } of annulees) {
+        reject(Object.assign(new Error('The transfer was cancelled.'), { name: 'AbortError' }));
+      }
     },
     async selectConfiguration() {},
     async claimInterface() {},
     async transferOut(_numero, donnees) {
+      if (carte.muette) return { status: 'ok', bytesWritten: 64 };
       const octets = new Uint8Array(donnees.buffer ?? donnees);
       const reponse = new Uint8Array(64);
       reponse[0] = octets[0];
@@ -71,13 +79,14 @@ function fausseCarte(serie) {
         reponse.set(lus, 2);
       }
       const lecteur = lecteurs.shift();
-      if (lecteur) lecteur(reponse);
+      if (lecteur) lecteur.resolve(reponse);
       else reponses.push(reponse);
       return { status: 'ok', bytesWritten: 64 };
     },
     async transferIn() {
       const reponse =
-        reponses.shift() ?? (await new Promise((resolve) => lecteurs.push(resolve)));
+        reponses.shift() ??
+        (await new Promise((resolve, reject) => lecteurs.push({ resolve, reject })));
       return { status: 'ok', data: new DataView(reponse.buffer) };
     },
   };
@@ -207,6 +216,20 @@ async function verifierSilence(carte) {
   await attendre(200);
   assert.equal(carte.lectures, lectures, 'la carte est encore lue');
 }
+
+test('carte qui ne répond pas : message, et connexion possible ensuite', async () => {
+  const carte = fausseCarte('0839A');
+  carte.muette = true;
+  const page = await ouvrirPage([carte]);
+  page.element('connecter').click();
+  await jusqua(() => page.message() !== '', 'message');
+  assert.match(page.message(), /^La carte ne répond pas/);
+  await jusqua(() => !page.element('connecter').disabled, 'bouton « Connecter »');
+  assert.equal(page.etat(), 'Carte non connectée');
+  assert.equal(carte.opened, false);
+  carte.muette = false;
+  await page.connecter();
+});
 
 test('une autre carte débranchée ne change rien', async () => {
   const carte = fausseCarte('0839A');
