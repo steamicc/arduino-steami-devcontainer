@@ -1,25 +1,35 @@
 // Tests de la logique pure de la page « Téléverser » (console.js, support.js).
-// Lancer : node --test tests/flasher.test.mjs
+// Lancer : npm test, dans .devcontainer/source/flasher
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { LONGUEUR_MAX, TamponLignes } from '../.devcontainer/source/flasher/console.js';
+import { LONGUEUR_MAX, TamponLignes } from '../.devcontainer/source/flasher/src/console.js';
 import {
-  decisionMiseAJour,
-  estSteami,
-  etatEncartApresDeconnexion,
   URL_REGLES_UDEV,
-  TEXTE_ACCES_REFUSE,
-  choisirCarteAutorisee,
-  etatWebUSB,
-  lireFirmwareEpingle,
-  lireVersionSteami,
-  messageErreur,
   messageRedemarrage,
+  phraseErreur,
   resumeProgramme,
   texteEncart,
   texteMiseAJour,
-} from '../.devcontainer/source/flasher/support.js';
+} from '../.devcontainer/source/flasher/src/support.js';
+import { messageFrancais, ditDe } from '../.devcontainer/source/flasher/node_modules/@steamicc/board-connection/src/carte-logique.mjs';
+import { dire, texteDe } from '../.devcontainer/source/flasher/node_modules/@steamicc/board-connection/src/dits.mjs';
+
+// Ce que la connexion du paquet peut dire (carte.mjs, carte-logique.mjs).
+const CODES_CARTE = [
+  'aucun-choix',
+  'usb-interdit',
+  'acces-refuse',
+  'deja-utilisee',
+  'sans-carte',
+  'debranchee',
+  'debranchee-usb',
+  'transfert',
+  'flash-en-cours',
+  'dapjs-introuvable',
+  'daplink-decale',
+  'echec',
+];
 
 test('TamponLignes : ajouter ne renvoie que les lignes complètes', () => {
   const t = new TamponLignes();
@@ -62,73 +72,45 @@ test('TamponLignes : coupe une ligne trop longue, sans rien perdre', () => {
   assert.equal(t.lignes.join(''), texte);
 });
 
-test('etatWebUSB', () => {
-  assert.equal(etatWebUSB({}, true), 'absent');
-  assert.equal(etatWebUSB({ usb: {} }, false), 'iframe');
-  assert.equal(etatWebUSB({ usb: {} }, true), 'ok');
-});
+// La phrase de la page pour une erreur de Chrome ou de DAP.js.
+function phrase(name, message, etape = 'connexion') {
+  const err = Object.assign(new Error(message), { name });
+  return phraseErreur({ message: messageFrancais(err, etape), dit: ditDe(err, etape) });
+}
 
-test('messageErreur : messages de Chrome', () => {
+test('phraseErreur : erreurs de Chrome, avec les mots de cette page', () => {
+  assert.equal(phrase('NotFoundError', 'No device selected.'), 'Aucune carte choisie.');
+  assert.match(phrase('NotFoundError', 'The device was disconnected.'), /débranchée/);
+  assert.match(phrase('SecurityError', 'Access denied.'), /règle udev/);
   assert.match(
-    messageErreur({ name: 'NotFoundError', message: 'No device selected.' }),
-    /Aucune carte choisie/,
-  );
-  assert.match(
-    messageErreur({ name: 'NotFoundError', message: 'The device was disconnected.' }),
-    /débranchée/,
-  );
-  assert.match(
-    messageErreur({ name: 'SecurityError', message: 'Access denied.' }),
-    /Accès à la carte refusé par le système/,
-  );
-  assert.equal(
-    messageErreur({ name: 'SecurityError', message: 'Access denied.' }),
-    TEXTE_ACCES_REFUSE,
-  );
-  assert.match(
-    messageErreur({ name: 'SecurityError', message: 'Failed ... permissions policy ... usb' }),
+    phrase('SecurityError', 'Failed ... permissions policy ... usb'),
     /ouvrir la page dans un onglet/,
   );
   assert.match(
-    messageErreur({ name: 'NetworkError', message: 'Unable to claim interface.' }),
+    phrase('NetworkError', 'Unable to claim interface.'),
     /cliquez sur « Déconnecter » dans l'autre onglet/,
   );
-});
-
-test('TEXTE_ACCES_REFUSE : cite la règle udev et la page du wiki', () => {
-  assert.match(TEXTE_ACCES_REFUSE, /règle udev/);
-  assert.match(TEXTE_ACCES_REFUSE, /Linux : accès à la carte/);
+  assert.match(phrase('NetworkError', 'A transfer error has occurred.'), /rebranchez-la/);
   assert.equal(URL_REGLES_UDEV, 'https://wiki.steami.cc/docs/software/linux-udev');
 });
 
-test('messageErreur : dialogue décalé avec le DAPLink (Bad response)', () => {
-  const texte = messageErreur(new Error('Bad response for 8 -> 17'));
-  assert.match(texte, /décalé/);
-  assert.match(texte, /réessayez de vous connecter/);
+test('phraseErreur : une autre erreur dit quoi faire, puis donne le texte d’origine', () => {
+  const texte = phrase('Error', 'Bad response for 8 -> 17');
+  assert.match(texte, /^La connexion à la carte a échoué : réessayez/);
   assert.match(texte, /débranchez la batterie et le câble/);
-  assert.ok(!texte.includes('Bad response'), texte);
+  assert.match(texte, /\(Bad response for 8 -> 17\)$/);
 });
 
-test('choisirCarteAutorisee : une seule STeaMi autorisée, sinon null', () => {
-  const a = { vendorId: 0x0d28, serialNumber: '0839A' };
-  const b = { vendorId: 0x0d28, serialNumber: '0839B' };
-  const autre = { vendorId: 0x1234 };
-  assert.equal(choisirCarteAutorisee([a]), a);
-  assert.equal(choisirCarteAutorisee([autre, a]), a);
-  assert.equal(choisirCarteAutorisee([a, b]), null);
-  assert.equal(choisirCarteAutorisee([autre]), null);
-  assert.equal(choisirCarteAutorisee([]), null);
-  assert.equal(choisirCarteAutorisee(undefined), null);
-  assert.equal(choisirCarteAutorisee(null), null);
-});
-
-test('messageErreur : carte débranchée pendant un transfert', () => {
-  const message = "Failed to execute 'controlTransferOut' on 'USBDevice': A transfer error has occurred.";
-  for (const name of ['Error', 'NetworkError']) {
-    const texte = messageErreur({ name, message });
-    assert.ok(texte.includes('débranchée'), texte);
-    assert.ok(!texte.includes('Failed to execute'), texte);
+test('phraseErreur : aucune phrase ne parle des boutons du wiki', () => {
+  for (const code of CODES_CARTE) {
+    const dit = dire(code, { etape: 'console', brut: 'x' });
+    const texte = phraseErreur({ message: texteDe(dit), dit });
+    assert.doesNotMatch(texte, /Essayer sur la carte|\.bin|undefined/, code);
   }
+});
+
+test('phraseErreur : une erreur de la page reste telle quelle', () => {
+  assert.equal(phraseErreur({ message: 'Programme introuvable.', dit: null }), 'Programme introuvable.');
 });
 
 test('messageRedemarrage : reset() réussi ou DAPLink trop ancien', () => {
@@ -136,10 +118,6 @@ test('messageRedemarrage : reset() réussi ou DAPLink trop ancien', () => {
   const ancien = messageRedemarrage(false);
   assert.match(ancien, /DAPLink est trop ancien/);
   assert.match(ancien, /Débranchez-la puis rebranchez-la/);
-});
-
-test('messageErreur : erreur inconnue', () => {
-  assert.match(messageErreur({ name: 'Autre', message: 'quelque chose' }), /quelque chose/);
 });
 
 test('resumeProgramme', () => {
@@ -158,75 +136,6 @@ test('texteEncart : le plan B passe par firmware.bin, jamais par steami-copier',
   }
   assert.match(texteEncart('iframe'), /Ports/);
   assert.match(texteEncart('iframe'), /steami-televerser/);
-});
-
-function vue(octets) {
-  return new DataView(Uint8Array.from(octets).buffer);
-}
-
-const STM1 = [0x53, 0x54, 0x4d, 0x31];
-
-test('estSteami : reconnaît le préfixe 0839 du numéro de série', () => {
-  assert.equal(estSteami('08390001066fff56'), true);
-  assert.equal(estSteami('9904360258994e45'), false);
-  assert.equal(estSteami(''), false);
-  assert.equal(estSteami(undefined), false);
-});
-
-test('lireVersionSteami : lit le numéro et la date (little-endian)', () => {
-  const r = vue([0x9f, ...STM1, 0x25, 0, 0, 0, 0x06, 0x29, 0x35, 0x01]);
-  assert.deepEqual(lireVersionSteami(r), { numero: 37, date: 20261126 });
-});
-
-test('lireVersionSteami : null si la réponse est trop courte', () => {
-  assert.equal(lireVersionSteami(vue([0x9f])), null);
-  assert.equal(lireVersionSteami(vue([0x9f, ...STM1, 0x25, 0, 0, 0, 0x06, 0x29, 0x35])), null);
-});
-
-test('lireVersionSteami : null si 64 octets sans la marque STM1', () => {
-  let graine = 12345;
-  const alea = () => {
-    graine = (graine * 1103515245 + 12345) % 2147483648;
-    return graine % 256;
-  };
-  const octets = [0x9f];
-  for (let i = 1; i < 64; i++) octets.push(alea());
-  assert.notDeepEqual(octets.slice(1, 5), STM1);
-  assert.equal(lireVersionSteami(vue(octets)), null);
-});
-
-test('lireFirmwareEpingle : accepte une release, un numéro entier positif et une date AAAAMMJJ', () => {
-  assert.deepEqual(lireFirmwareEpingle({ release: '2026-11-26.37', numero: 37, date: 20261126 }), {
-    release: '2026-11-26.37',
-    numero: 37,
-    date: 20261126,
-  });
-  assert.equal(lireFirmwareEpingle(null), null);
-  assert.equal(lireFirmwareEpingle({}), null);
-  assert.equal(lireFirmwareEpingle({ release: 'x', numero: 0, date: 20261126 }), null);
-  assert.equal(lireFirmwareEpingle({ release: 'x', numero: '37', date: 20261126 }), null);
-  assert.equal(lireFirmwareEpingle({ release: 'x', numero: 37 }), null);
-  assert.equal(lireFirmwareEpingle({ release: 'x', numero: 37, date: '20261126' }), null);
-  assert.equal(lireFirmwareEpingle({ release: 'x', numero: 37, date: 1126 }), null);
-});
-
-test('decisionMiseAJour : ancien, dev ou à jour', () => {
-  const epingle = { release: '2026-11-26.37', numero: 37, date: 20261126 };
-  assert.equal(decisionMiseAJour(null, epingle), 'ancien');
-  assert.equal(decisionMiseAJour({ numero: 0, date: 0 }, epingle), 'dev');
-  assert.equal(decisionMiseAJour({ numero: 36, date: 20261126 }, epingle), 'ancien');
-  assert.equal(decisionMiseAJour({ numero: 37, date: 20261126 }, epingle), 'a-jour');
-  assert.equal(decisionMiseAJour({ numero: 38, date: 20261126 }, epingle), 'a-jour');
-  // date plus ancienne, numéro plus grand : ancien
-  assert.equal(decisionMiseAJour({ numero: 90, date: 20261001 }, epingle), 'ancien');
-  // date plus récente, numéro plus petit (run_number repart de 1) : à jour
-  assert.equal(decisionMiseAJour({ numero: 3, date: 20261201 }, epingle), 'a-jour');
-});
-
-test("etatEncartApresDeconnexion : la déconnexion ne masque jamais l'encart", () => {
-  assert.equal(etatEncartApresDeconnexion('etapes'), 'etapes');
-  assert.equal(etatEncartApresDeconnexion('propose'), 'propose');
-  assert.equal(etatEncartApresDeconnexion('masque'), 'masque');
 });
 
 test('texteMiseAJour : mentionne la release', () => {

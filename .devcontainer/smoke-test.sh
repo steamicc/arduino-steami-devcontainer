@@ -78,6 +78,16 @@ grep -qx "version=${PAQUET#v}" "$LIB/library.properties" \
   || echec "library.properties devrait déclarer version=${PAQUET#v}"
 ok "paquet STeaMi $PAQUET"
 
+# Page « Téléverser » : construite, d'un seul tenant (rien à télécharger).
+PAGE=/opt/steami/flasher
+for f in index.html app.js; do
+  [ -s "$PAGE/$f" ] || echec "page « Téléverser » : $PAGE/$f absent ou vide"
+done
+if grep -qE '^(import|export) .* from ' "$PAGE/app.js"; then
+  echec "page « Téléverser » : app.js importe un autre fichier"
+fi
+ok "page « Téléverser »"
+
 FW=/opt/steami/flasher/daplink
 [ -n "$DAPLINK" ] && [ -n "$DAPLINK_SHA" ] || echec "ARG STEAMI_DAPLINK_* introuvables dans le Dockerfile"
 [ -s "$FW/firmware.bin" ] || echec "firmware DAPLink absent ou vide : $FW/firmware.bin"

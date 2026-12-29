@@ -1,0 +1,19 @@
+{
+  "name": "page-televerser",
+  "private": true,
+  "description": "Page « Téléverser » du Codespace STeaMi : envoi du programme par WebUSB et console série.",
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "npm run build && echo \"Page : http://localhost:${STEAMI_PORT:-8080}\" && STEAMI_FLASHER=dist python3 ../steami_serveur.py",
+    "test": "npm run build && node --test ../../../tests/*.test.mjs"
+  },
+  "dependencies": {
+    "@steamicc/board-connection": "0.23.0",
+    "dapjs": "2.3.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}
