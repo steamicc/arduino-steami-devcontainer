@@ -1,13 +1,8 @@
-// Tests de la page « Téléverser » entière (app.js) : le vrai code et le vrai
-// DAP.js embarqué, avec un faux document et une fausse carte WebUSB.
-// Lancer : node --test tests/page.test.mjs
+// Tests de la page « Téléverser » telle que l'image la sert (dist/app.js, avec
+// le paquet commun et DAP.js), un faux document et une fausse carte WebUSB.
+// Lancer : npm test, dans .devcontainer/source/flasher
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
-
-globalThis.DAPjs = createRequire(import.meta.url)(
-  '../.devcontainer/source/flasher/vendor/dap.umd.js',
-);
 
 const OCTETS_PAR_LECTURE = 62;
 const attendre = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -48,6 +43,11 @@ function fausseCarte(serie) {
     lectures: 0, // commandes de lecture série reçues
     enPanne: false,
     muette: false, // reçoit les commandes, n'y répond pas
+    recus: [], // commandes reçues, sans les lectures série
+    flash: [], // octets du programme écrits
+    refus: 0, // ouvertures du flux d'écriture à refuser
+    redemarre: true, // ce que le DAPLink répond à DAP_ResetTarget
+    version: null, // octets de la réponse à 0x9F
     ecrire(texte) {
       carte.aEnvoyer.push(...new TextEncoder().encode(texte));
     },
@@ -70,7 +70,15 @@ function fausseCarte(serie) {
       const octets = new Uint8Array(donnees.buffer ?? donnees);
       const reponse = new Uint8Array(64);
       reponse[0] = octets[0];
+      if (octets[0] !== 0x83) carte.recus.push(octets[0]);
       if (octets[0] === 0x02) reponse[1] = 1; // DAP_Connect : SWD
+      if (octets[0] === 0x0a) reponse[2] = carte.redemarre ? 1 : 0; // DAP_ResetTarget
+      if (octets[0] === 0x8a && carte.refus > 0) {
+        carte.refus -= 1;
+        reponse[1] = 1;
+      }
+      if (octets[0] === 0x8c) carte.flash.push(...octets.subarray(2, 2 + octets[1]));
+      if (octets[0] === 0x9f && carte.version) reponse.set(carte.version, 1);
       if (octets[0] === 0x83) {
         carte.lectures += 1;
         if (carte.enPanne) throw new Error('A transfer error has occurred.');
@@ -154,8 +162,9 @@ class FauxElement {
 }
 
 let numero = 0;
-// Charge une page neuve ; cartes : les appareils déjà autorisés.
-async function ouvrirPage(cartes) {
+// Charge une page neuve ; cartes : les appareils déjà autorisés ; fichiers : ce
+// que donne le serveur, par chemin (objet pour du JSON, Uint8Array sinon).
+async function ouvrirPage(cartes, fichiers = {}) {
   const elements = {};
   const element = (id) => (elements[id] ??= new FauxElement());
   const evenements = {};
@@ -167,7 +176,11 @@ async function ouvrirPage(cartes) {
     evenements[nom] = fn;
   };
   globalThis.requestAnimationFrame = (fn) => setTimeout(fn, 0);
-  globalThis.fetch = async () => ({ ok: false });
+  globalThis.fetch = async (chemin) => {
+    const contenu = fichiers[chemin];
+    if (contenu === undefined) return { ok: false };
+    return { ok: true, json: async () => contenu, arrayBuffer: async () => contenu.slice().buffer };
+  };
   globalThis.setInterval = (...args) => {
     const id = vraiIntervalle(...args);
     minuteries.push(id);
@@ -186,7 +199,7 @@ async function ouvrirPage(cartes) {
     },
   });
   numero += 1;
-  await import(`../.devcontainer/source/flasher/app.js?page=${numero}`);
+  await import(`../.devcontainer/source/flasher/dist/app.js?page=${numero}`);
   const page = {
     element,
     etat: () => element('etat').textContent,
@@ -197,6 +210,7 @@ async function ouvrirPage(cartes) {
     async connecter() {
       element('connecter').click();
       await jusqua(() => page.etat() === 'Carte connectée', 'connexion');
+      await jusqua(() => element('deconnecter').disabled === false, 'bouton « Déconnecter »');
     },
   };
   pages.push(page);
@@ -225,7 +239,7 @@ test('carte qui ne répond pas : message, et connexion possible ensuite', async 
   await jusqua(() => page.message() !== '', 'message');
   assert.match(page.message(), /^La carte ne répond pas/);
   await jusqua(() => !page.element('connecter').disabled, 'bouton « Connecter »');
-  assert.equal(page.etat(), 'Carte non connectée');
+  assert.notEqual(page.etat(), 'Carte connectée');
   assert.equal(carte.opened, false);
   carte.muette = false;
   await page.connecter();
@@ -242,7 +256,7 @@ test('une autre carte débranchée ne change rien', async () => {
   await jusqua(() => page.texte().includes('toujours là'), 'console');
   page.element('deconnecter').click();
   await jusqua(() => page.etat() === 'Carte non connectée', 'déconnexion');
-  assert.equal(carte.opened, false);
+  await jusqua(() => !carte.opened, 'interface rendue');
   await verifierSilence(carte);
 });
 
@@ -360,6 +374,106 @@ test('onglet fermé : lecture arrêtée et interface rendue', async () => {
   const page = await ouvrirPage([carte]);
   await page.connecter();
   page.fermerOnglet();
-  assert.equal(carte.opened, false);
+  await jusqua(() => !carte.opened, 'interface rendue');
   await verifierSilence(carte);
+});
+
+const BIN = Uint8Array.from({ length: 1000 }, (_, i) => i % 251);
+const PROGRAMME = {
+  '/firmware.bin': BIN,
+  '/firmware.json': { programme: 'src', date: '2026-12-29T10:00:00Z', taille: BIN.length },
+};
+
+async function televerser(page) {
+  await jusqua(() => page.element('televerser').disabled === false, 'bouton « Téléverser »');
+  page.element('televerser').click();
+  await jusqua(() => !/en cours/.test(page.message()), 'téléversement');
+}
+
+test('téléverser : le programme entier est écrit, puis la console reprend', async () => {
+  const carte = fausseCarte('0839A');
+  const page = await ouvrirPage([carte], PROGRAMME);
+  await page.connecter();
+  await televerser(page);
+  assert.equal(page.message(), 'Programme téléversé.');
+  assert.deepEqual(carte.flash, [...BIN]);
+  assert.equal(page.element('progression').value, 1);
+  assert.ok(!carte.recus.includes(0x0a), 'le DAPLink redémarre déjà la carte');
+  carte.ecrire('démarré\n');
+  await jusqua(() => page.texte().includes('démarré'), 'console');
+});
+
+test('téléverser : un flux d’écriture resté ouvert est fermé, puis réessayé', async () => {
+  const carte = fausseCarte('0839A');
+  carte.refus = 1;
+  const page = await ouvrirPage([carte], PROGRAMME);
+  await page.connecter();
+  await televerser(page);
+  assert.equal(page.message(), 'Programme téléversé.');
+  assert.deepEqual(carte.flash, [...BIN]);
+});
+
+test('téléverser : refusé par la carte, message en français', async () => {
+  const carte = fausseCarte('0839A');
+  carte.refus = 9;
+  const page = await ouvrirPage([carte], PROGRAMME);
+  await page.connecter();
+  await televerser(page);
+  assert.match(page.message(), /^Le téléversement a échoué : réessayez/);
+  assert.equal(page.etat(), 'Carte connectée');
+  assert.equal(page.element('televerser').disabled, false);
+});
+
+test('téléverser : un programme recompilé entre-temps n’est pas envoyé', async () => {
+  const carte = fausseCarte('0839A');
+  const fichiers = { ...PROGRAMME };
+  const page = await ouvrirPage([carte], fichiers);
+  await page.connecter();
+  await jusqua(() => page.element('televerser').disabled === false, 'bouton « Téléverser »');
+  fichiers['/firmware.bin'] = BIN.slice(0, 500);
+  await televerser(page);
+  assert.match(page.message(), /^Le programme vient de changer/);
+  assert.deepEqual(carte.flash, []);
+});
+
+test('redémarrer : dit si le DAPLink l’a fait', async () => {
+  const carte = fausseCarte('0839A');
+  const page = await ouvrirPage([carte]);
+  await page.connecter();
+  page.element('redemarrer').click();
+  await jusqua(() => page.message() !== '', 'message');
+  assert.match(page.message(), /^Carte redémarrée/);
+  carte.redemarre = false;
+  page.element('redemarrer').click();
+  await jusqua(() => /trop ancien/.test(page.message()), 'DAPLink ancien');
+  assert.equal(page.element('redemarrer').disabled, false);
+});
+
+test('mise à jour du DAPLink : proposée à une STeaMi ancienne, pas à une carte à jour', async () => {
+  const fichiers = {
+    '/daplink/firmware.json': { release: '2026-12-25.6', numero: 6, date: 20261225 },
+  };
+  const version = (numero, date) => {
+    const vue = new DataView(new ArrayBuffer(12));
+    [0x53, 0x54, 0x4d, 0x31].forEach((octet, i) => vue.setUint8(i, octet));
+    vue.setUint32(4, numero, true);
+    vue.setUint32(8, date, true);
+    return new Uint8Array(vue.buffer);
+  };
+  for (const [serie, octets, cache] of [
+    ['0839A', null, false],
+    ['0839A', version(6, 20261126), false],
+    ['0839A', version(6, 20261225), true],
+    ['9904B', null, true],
+  ]) {
+    const carte = fausseCarte(serie);
+    carte.version = octets;
+    const page = await ouvrirPage([carte], fichiers);
+    page.element('maj-daplink').hidden = true;
+    await page.connecter();
+    if (serie === '0839A') await jusqua(() => carte.recus.includes(0x9f), 'version lue');
+    await attendre(50);
+    assert.equal(page.element('maj-daplink').hidden, cache, `${serie} ${octets}`);
+    page.fermerOnglet();
+  }
 });

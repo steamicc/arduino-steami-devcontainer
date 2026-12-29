@@ -58,4 +58,4 @@ Le développement de ce projet a été financé dans le cadre du projet I-NOVMIC
 
 ## Licence
 
-Voir [LICENSE](LICENSE). DAP.js 2.3.0 est embarqué dans `flasher/vendor` avec sa licence.
+Voir [LICENSE](LICENSE). La page « Téléverser » embarque DAP.js (licence MIT), avec sa licence.

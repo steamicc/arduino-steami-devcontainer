@@ -35,13 +35,3 @@ indent_size = 2
 
 [*.md]
 trim_trailing_whitespace = false
-
-# Fichiers tiers vendus tels quels (DAP.js) : on n'y touche pas.
-# LICENSE-dapjs est en CRLF.
-[.devcontainer/source/flasher/vendor/**]
-charset = unset
-end_of_line = unset
-insert_final_newline = unset
-trim_trailing_whitespace = unset
-indent_style = unset
-indent_size = unset

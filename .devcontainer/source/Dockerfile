@@ -11,6 +11,17 @@
 #
 # amd64 seulement (architecture de Codespaces).
 
+# Page « Téléverser » (flasher/) : construite à part, pour que l'image ne
+# contienne ni Node ni node_modules. Ses dépendances (le paquet commun
+# @steamicc/board-connection, DAP.js) sont figées par package-lock.json, que
+# Dependabot met à jour. Image node:26-bookworm-slim, épinglée par digest.
+FROM node@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214 AS page
+WORKDIR /page
+COPY flasher/package.json flasher/package-lock.json ./
+RUN npm ci --ignore-scripts --no-audit --no-fund
+COPY flasher ./
+RUN npm run build
+
 # Image de base des devcontainers Python 3.15 (Debian bookworm), étiquette
 # 3.15-bookworm (version d'image 3.3.4, Python 3.15.2), épinglée sur le digest
 # de l'index multi-architecture. Elle fournit l'utilisateur vscode (uid 1000),
@@ -118,8 +129,7 @@ RUN set -eu; \
     chown vscode:vscode /opt/steami/c_cpp_properties.json
 
 # Page « Téléverser » (WebUSB + console série), servie par steami-serveur.
-# DAP.js 2.3.0 est embarqué dans flasher/vendor, sans CDN.
-COPY --chown=vscode:vscode flasher /opt/steami/flasher
+COPY --from=page --chown=vscode:vscode /page/dist /opt/steami/flasher
 
 # Firmware DAPLink de la STeaMi, embarqué pour que la page propose la mise à jour
 # sans réseau : release et SHA256 fixés ici (le smoke-test les relit).

@@ -1,0 +1,3 @@
+# Refaits par npm dans l’étape « page » du Dockerfile.
+flasher/node_modules
+flasher/dist
