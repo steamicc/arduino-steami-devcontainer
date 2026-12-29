@@ -37,7 +37,7 @@ L'image installe les extensions VS Code utiles aux élèves : **C/C++** (`ms-vsc
 | `.devcontainer/smoke-test.sh` | test de fumée lancé dans l'image avant toute publication |
 | `exemples/devcontainer.json` | modèle de configuration pour le dépôt `arduino-steami-starter` |
 | `tests/` | tests des commandes (bats), du serveur (Python) et de la page (Node) |
-| `.github/workflows/` | `devcontainer.yml` (tests et build), `devcontainer-publish.yml` (publication) et `suivre-paquet.yml` (PR automatique quand le paquet STeaMi publie une release) |
+| `.github/workflows/` | `devcontainer.yml` (tests et build), `publier-image.yml` et `devcontainer-publish.yml` (publication) et `epinglages.yml` (PR automatique quand le paquet STeaMi ou le firmware DAPLink publie une release) |
 
 ## Contribuer
 

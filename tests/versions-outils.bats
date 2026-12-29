@@ -2,8 +2,8 @@
 # Les versions d'outils de l'image n'ont qu'une source dans ce dépôt :
 # `ARG STEAMI_PIO` et `ARG STEAMI_BLE` du Dockerfile, et les deux lignes
 # `platform` / `platform_packages` de amorcage/platformio.ini. Toutes viennent
-# d'outils.json d'arduino-steami-lib, écrites par le robot suivre-paquet
-# (.github/scripts/suivre-paquet.sh outils). Aucune autre copie ne doit traîner.
+# d'outils.json d'arduino-steami-lib, écrites par le robot epinglages
+# (.github/scripts/epingler.sh paquet). Aucune autre copie ne doit traîner.
 # Lancer : bats tests/versions-outils.bats
 
 bats_require_minimum_version 1.5.0

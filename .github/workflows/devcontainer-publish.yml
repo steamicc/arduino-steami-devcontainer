@@ -21,7 +21,7 @@
 #     uniquement une fois ce fichier présent sur la branche par défaut.
 #
 # Une fois l'image poussée, le job `aval` lance tout de suite le robot
-# suivre-image du modèle arduino-steami-starter, qui ouvre sa PR vers la
+# epinglages du modèle arduino-steami-starter, qui ouvre sa PR vers la
 # nouvelle version. Son cron quotidien reste le secours si le lancement
 # échoue (CONTRIBUTING.md, « Publier une nouvelle image »).
 #
@@ -149,7 +149,7 @@ jobs:
               echo "**À faire** : mettre cette version dans$retard."
             fi
             echo
-            echo "Une fois l'image publiée, le job « robots en aval » lance le robot \`suivre-image\` du dépôt modèle \`steamicc/arduino-steami-starter\`, qui ouvre sa PR vers cette version (s'il n'a pas pu être lancé, son cron quotidien prend le relais). Les dépôts d'élèves déjà créés gardent l'ancienne."
+            echo "Une fois l'image publiée, le job « robots en aval » lance le robot \`epinglages\` du dépôt modèle \`steamicc/arduino-steami-starter\`, qui ouvre sa PR vers cette version (s'il n'a pas pu être lancé, son cron quotidien prend le relais). Les dépôts d'élèves déjà créés gardent l'ancienne."
             echo
             echo "À la première publication, rendre le paquet **public** (Packages → Package settings → Change visibility), puis vérifier qu'un \`docker pull $IMAGE:$VERSION\` fonctionne sans être connecté, comme un élève."
           } >> "$GITHUB_STEP_SUMMARY"
@@ -183,7 +183,7 @@ jobs:
             exit 0
           fi
           # Une cible par chaîne "<dépôt> <robot>" ; une cible ratée n'empêche pas les suivantes.
-          for cible in "arduino-steami-starter suivre-image.yml"; do
+          for cible in "arduino-steami-starter epinglages.yml"; do
             read -r repo workflow <<<"$cible"
             gh workflow run "$workflow" -R "steamicc/$repo" \
               || echo "::warning::Robot $workflow de steamicc/$repo non déclenché : son cron prendra le relais (vérifier la permission Actions en écriture de l'App et son installation sur ce dépôt)."

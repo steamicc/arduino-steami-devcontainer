@@ -132,7 +132,7 @@ decider() {
     # La version citée n'a pas encore de tag : c'est la PR d'image qui vient d'être fusionnée.
     if ! git rev-parse -q --verify "refs/tags/devcontainer-$v" >/dev/null; then
         # Jamais une version inférieure ou égale au dernier tag : le robot
-        # suivre-image du modèle prend le plus grand tag et ne la suivrait pas.
+        # epinglages du modèle prend le plus grand tag et ne la suivrait pas.
         if [ -n "$dernier" ] && [ "$(printf '%s\n' "$dernier" "$v" | sort -V | tail -n 1)" = "$dernier" ]; then
             erreur "la version citée $v n'est pas après le dernier tag devcontainer-$dernier."
         fi

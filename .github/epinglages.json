@@ -1,0 +1,21 @@
+{
+  "titre": "chore: épingler {resume}",
+  "checks": {
+    "tests des commandes": "devcontainer.yml",
+    "build & smoke-test": "devcontainer.yml"
+  },
+  "sources": {
+    "paquet": {
+      "type": "commande",
+      "verifier": "bash .github/scripts/epingler.sh paquet-verifier",
+      "appliquer": "bash .github/scripts/epingler.sh paquet",
+      "lien": "https://github.com/steamicc/arduino-steami/releases/tag/{version}"
+    },
+    "daplink": {
+      "type": "commande",
+      "verifier": "bash .github/scripts/epingler.sh daplink-verifier",
+      "appliquer": "bash .github/scripts/epingler.sh daplink",
+      "lien": "https://github.com/steamicc/DAPLink/releases/tag/{version}"
+    }
+  }
+}
