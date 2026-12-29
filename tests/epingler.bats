@@ -102,8 +102,18 @@ lignes_changees() {
     n=$((n + 1))
     [[ "$commande" == "bash .github/scripts/epingler.sh "* ]]
     grep -qxF "  ${commande##* })" "$SCRIPT"
-  done < <(jq -r '.sources[] | .verifier, .appliquer' "$RACINE/.github/epinglages.json")
+  done < <(jq -r '.sources[] | select(.type == "commande") | .verifier, .appliquer' "$RACINE/.github/epinglages.json")
   [ "$n" -eq 4 ]
+}
+
+@test "epinglages.json : les paquets npm sont des dépendances de la page" {
+  local n=0 dossier paquet
+  while IFS=$'\t' read -r dossier paquet; do
+    n=$((n + 1))
+    jq -e --arg p "$paquet" '.dependencies[$p]' "$RACINE/$dossier/package.json"
+  done < <(jq -r '.sources[] | select(.type == "npm") | .dossier as $d | .paquets[] | [$d, .] | @tsv' \
+    "$RACINE/.github/epinglages.json")
+  [ "$n" -eq 2 ]
 }
 
 @test "epinglages.json : les checks sont des jobs de leur workflow, lancé sur les PR" {

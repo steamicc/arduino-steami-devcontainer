@@ -26,8 +26,9 @@ updates:
       # Une version majeure d'action se monte à la main, une PR par action.
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
-  # Les paquets communs @steamicc/*, DAP.js, React et esbuild : la page change,
-  # donc l'essayer sur une carte avant de fusionner.
+  # DAP.js, React et esbuild : la page change, donc l'essayer sur une carte
+  # avant de fusionner. Les paquets communs @steamicc/* sont suivis par le robot
+  # epinglages.
   - package-ecosystem: npm
     directory: "/.devcontainer/source/flasher"
     schedule:
@@ -38,3 +39,5 @@ updates:
     groups:
       page:
         patterns: ["*"]
+    ignore:
+      - dependency-name: "@steamicc/*"
