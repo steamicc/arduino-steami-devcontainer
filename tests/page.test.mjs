@@ -94,26 +94,61 @@ after(() => {
   for (const page of pages) page.fermerOnglet();
 });
 
+// Élément du document. FauxElement.ecrits : caractères écrits dans la page.
+class FauxElement {
+  static ecrits = 0;
+  #texte = '';
+  enfants = [];
+  parent = null;
+  scrollTop = 0;
+  clientHeight = 100;
+
+  get textContent() {
+    return this.#texte + this.enfants.map((enfant) => enfant.textContent).join('');
+  }
+  set textContent(texte) {
+    this.replaceChildren();
+    this.#texte = texte;
+    FauxElement.ecrits += texte.length;
+  }
+  // Vingt points par ligne.
+  get scrollHeight() {
+    return Math.max(100, 20 * (this.textContent.split('\n').length - 1));
+  }
+  get childElementCount() {
+    return this.enfants.length;
+  }
+  get firstElementChild() {
+    return this.enfants[0] ?? null;
+  }
+  append(...enfants) {
+    for (const enfant of enfants) {
+      if (enfant instanceof FauxElement) enfant.parent = this;
+      this.enfants.push(enfant);
+    }
+  }
+  remove() {
+    this.parent.enfants.splice(this.parent.enfants.indexOf(this), 1);
+  }
+  replaceChildren() {
+    this.#texte = '';
+    this.enfants = [];
+  }
+  addEventListener(nom, fn) {
+    this[nom] = fn;
+  }
+}
+
 let numero = 0;
 // Charge une page neuve ; cartes : les appareils déjà autorisés.
 async function ouvrirPage(cartes) {
   const elements = {};
-  const element = (id) =>
-    (elements[id] ??= {
-      textContent: '',
-      scrollTop: 0,
-      clientHeight: 0,
-      scrollHeight: 0,
-      append() {},
-      addEventListener(nom, fn) {
-        this[nom] = fn;
-      },
-    });
+  const element = (id) => (elements[id] ??= new FauxElement());
   const evenements = {};
   globalThis.window = globalThis;
   globalThis.top = globalThis;
   globalThis.self = globalThis;
-  globalThis.document = { getElementById: element, createElement: () => element('nouveau') };
+  globalThis.document = { getElementById: element, createElement: () => new FauxElement() };
   globalThis.addEventListener = (nom, fn) => {
     evenements[nom] = fn;
   };
@@ -152,6 +187,12 @@ async function ouvrirPage(cartes) {
   };
   pages.push(page);
   return page;
+}
+
+// Remplit la console au-delà des 2000 lignes gardées.
+async function remplir(page, carte) {
+  carte.ecrire(Array.from({ length: 2100 }, (_, i) => `ligne ${i}\n`).join(''));
+  await jusqua(() => page.texte().includes('ligne 2099'), 'console pleine');
 }
 
 // Rien ne lit plus la carte.
@@ -213,6 +254,46 @@ test('les octets en attente sont lus sans pause entre deux lectures', async () =
   await jusqua(() => page.texte().includes('é199'), 'console');
   assert.ok(Date.now() - debut < 1500, `${Date.now() - debut} ms`);
   assert.equal(page.texte(), lignes.join('\n') + '\n');
+});
+
+test('console pleine : un rafraîchissement n’écrit que les nouvelles lignes', async () => {
+  const carte = fausseCarte('0839A');
+  const page = await ouvrirPage([carte]);
+  await page.connecter();
+  await remplir(page, carte);
+  const avant = FauxElement.ecrits;
+  carte.ecrire('une de plus\n');
+  await jusqua(() => page.texte().includes('une de plus'), 'console');
+  assert.ok(FauxElement.ecrits - avant < 100, `${FauxElement.ecrits - avant} caractères`);
+  const lignes = page.texte().split('\n');
+  assert.equal(lignes.length, 2001); // 2000 lignes, chacune avec sa fin
+  assert.equal(lignes[0], 'ligne 101');
+});
+
+test('console : le défilement suit, sauf si l’élève est remonté', async () => {
+  const carte = fausseCarte('0839A');
+  const page = await ouvrirPage([carte]);
+  await page.connecter();
+  await remplir(page, carte);
+  const console_ = page.element('console');
+  assert.equal(console_.scrollTop, console_.scrollHeight);
+  console_.scrollTop = 500;
+  carte.ecrire('plus bas\n');
+  await jusqua(() => page.texte().includes('plus bas'), 'console');
+  assert.equal(console_.scrollTop, 500);
+});
+
+test('effacer : la console se vide, puis ne montre que la suite', async () => {
+  const carte = fausseCarte('0839A');
+  const page = await ouvrirPage([carte]);
+  await page.connecter();
+  carte.ecrire('avant\n');
+  await jusqua(() => page.texte().includes('avant'), 'console');
+  page.element('effacer').click();
+  await jusqua(() => page.texte() === '', 'effacement');
+  carte.ecrire('après\n');
+  await jusqua(() => page.texte() !== '', 'console');
+  assert.equal(page.texte(), 'après\n');
 });
 
 test('onglet fermé : lecture arrêtée et interface rendue', async () => {

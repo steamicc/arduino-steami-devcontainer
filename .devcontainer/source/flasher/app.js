@@ -18,12 +18,14 @@ import {
 } from './support.js';
 import { resynchroniser } from './resynchro.js';
 import { lireSerie } from './serie.js';
+import { VueConsole } from './vue-console.js';
 
 const $ = (id) => document.getElementById(id);
 const VENDOR_ID_DAPLINK = 0x0d28;
 const BAUDS = 115200;
 
 const tampon = new TamponLignes();
+const vueConsole = new VueConsole($('console'), tampon);
 let dap = null;
 let peripherique = null; // USBDevice de la connexion courante
 let boucle = null; // lecture série en cours (lireSerie), null si arrêtée
@@ -31,7 +33,6 @@ let programme = null; // contenu de /firmware.json, ou null
 let occupe = false;
 let usbPossible = true; // false quand WebUSB est indisponible (encart affiché)
 let lienTelechargement = null; // lien firmware.bin de l'encart, masqué sans programme
-let rendu = false; // un rafraîchissement de la console est déjà planifié
 let epingle = null; // firmware DAPLink embarqué (/daplink/firmware.json), ou null
 let etatMaj = 'masque'; // encart de mise à jour : 'masque' | 'propose' | 'etapes'
 let majReportee = false; // « Plus tard » cliqué : plus d'encart jusqu'au rechargement
@@ -119,20 +120,6 @@ async function carteAutorisee() {
   }
 }
 
-// Affiche le tampon (borné à 2000 lignes), au plus une fois par image.
-function planifierConsole() {
-  if (rendu) return;
-  rendu = true;
-  requestAnimationFrame(() => {
-    rendu = false;
-    const console_ = $('console');
-    const colle = console_.scrollTop + console_.clientHeight >= console_.scrollHeight - 4;
-    const lignes = tampon.lignes;
-    console_.textContent = lignes.length ? lignes.join('\n') + '\n' : '';
-    if (colle) console_.scrollTop = console_.scrollHeight;
-  });
-}
-
 function majBoutons() {
   $('televerser').disabled = !dap || !programme || occupe;
   $('redemarrer').disabled = !dap || occupe;
@@ -156,7 +143,7 @@ function demarrerSerie() {
 
 function recevoir(texte) {
   tampon.ajouter(texte);
-  planifierConsole();
+  vueConsole.planifier();
 }
 
 // La lecture série a échoué sans que la page l'ait arrêtée. La carte est
@@ -316,10 +303,7 @@ $('connecter').addEventListener('click', connecter);
 $('deconnecter').addEventListener('click', deconnecter);
 $('televerser').addEventListener('click', televerser);
 $('redemarrer').addEventListener('click', redemarrer);
-$('effacer').addEventListener('click', () => {
-  tampon.vider();
-  planifierConsole();
-});
+$('effacer').addEventListener('click', () => vueConsole.vider());
 
 $('maj-ouvrir').addEventListener('click', () => {
   etatMaj = 'etapes';
