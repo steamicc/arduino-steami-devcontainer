@@ -1,14 +1,15 @@
 # =====================================================================
 # epinglages.yml : épingle les nouvelles releases du paquet Arduino
-# « STeaMi » et du firmware DAPLink de l'image, dans une seule PR (branche
-# chore/epinglages), fusionnée dès que devcontainer.yml est vert. Si elle
+# « STeaMi », du firmware DAPLink de l'image et des paquets npm @steamicc/*
+# de la page « Téléverser », dans une seule PR (branche chore/epinglages),
+# fusionnée dès que devcontainer.yml est vert. Si elle
 # est rouge, le moteur la refait avec moins de versions jusqu'à isoler
 # celle qui casse : cette version reste bloquée par une issue
 # `epinglage-bloque`, et les autres passent. Fonctionnement :
 # https://github.com/steamicc/epinglages
 #
-# Les sources sont dans .github/epinglages.json, la lecture et l'écriture
-# des versions dans .github/scripts/epingler.sh. À la fusion,
+# Les sources sont dans .github/epinglages.json ; les paquets npm sont lus
+# par le moteur, le reste par .github/scripts/epingler.sh. À la fusion,
 # publier-image.yml publie une nouvelle image (CONTRIBUTING.md).
 #
 # Lancé chaque heure, à la demande et par les releases d'arduino-steami-lib

@@ -24,7 +24,7 @@ STEAMI_DEPOT=~/mon-projet npm start
 
 `npm start` construit la page dans `dist/`, puis la sert sur <http://localhost:8080> avec le même serveur que l'image ; `STEAMI_DEPOT` est un projet déjà compilé par `steami-compiler` (son dossier `.steami/`). `npm run build` la construit seulement, `npm test` la construit et la teste avec une fausse carte. Dans l'image, une étape Node à part du Dockerfile la construit : le Codespace n'a besoin ni de Node, ni du réseau.
 
-Dependabot propose chaque mois les nouvelles versions de ses dépendances. Avant de fusionner sa PR, essayer la page sur une carte : connexion, téléversement, console, redémarrage, câble débranché.
+Les paquets `@steamicc/*` sont montés par le robot `epinglages` (« Mises à jour automatiques »). Dependabot propose chaque mois les nouvelles versions des autres dépendances. Avant de fusionner sa PR, essayer la page sur une carte : connexion, téléversement, console, redémarrage, câble débranché.
 
 ## Construire l'image et lancer le smoke-test
 
@@ -74,11 +74,11 @@ Le résumé du job rappelle ces vérifications et signale les configurations qui
 
 ## Mises à jour automatiques
 
-Le workflow `epinglages.yml` tient à jour le paquet des drivers et le firmware DAPLink avec le moteur commun [steamicc/epinglages](https://github.com/steamicc/epinglages). Il tourne chaque heure, à la demande (Actions, « Run workflow », ou `essai` pour voir la décision sans rien écrire) et après chaque release d'`arduino-steami-lib` et de DAPLink. Toutes les versions en retard vont dans une seule PR « chore: épingler … », branche `chore/epinglages`, fusionnée (squash) dès que `devcontainer.yml` est au vert. Si elle est rouge, le moteur la refait avec moins de versions, jusqu'à isoler celle qui casse : elle reste bloquée par une issue `epinglage-bloque`, et l'autre passe. Une version impossible à écrire ouvre aussi une issue. Corriger le dépôt puis fermer l'issue fait réessayer la même version.
+Le workflow `epinglages.yml` tient à jour le paquet des drivers, le firmware DAPLink et les paquets npm `@steamicc/*` de la page « Téléverser » avec le moteur commun [steamicc/epinglages](https://github.com/steamicc/epinglages). Il tourne chaque heure, à la demande (Actions, « Run workflow », ou `essai` pour voir la décision sans rien écrire) et après chaque release d'`arduino-steami-lib` et de DAPLink. Toutes les versions en retard vont dans une seule PR « chore: épingler … », branche `chore/epinglages`, fusionnée (squash) dès que `devcontainer.yml` est au vert. Si elle est rouge, le moteur la refait avec moins de versions, jusqu'à isoler celle qui casse : elle reste bloquée par une issue `epinglage-bloque`, et les autres passent. Une version impossible à écrire ouvre aussi une issue. Corriger le dépôt puis fermer l'issue fait réessayer la même version.
 
 Pour garder la PR ouverte : l'étiquette « garder-ouverte », un commit ajouté ou le brouillon. Pour refuser ses versions, la fermer.
 
-Les sources sont dans `.github/epinglages.json`, la lecture et l'écriture des versions dans `.github/scripts/epingler.sh`, testé par `tests/epingler.bats` : ces tests partent de versions fixes, et l'un d'eux applique une mise à jour à une copie du dépôt puis y relance toute la suite bats, pour qu'aucun test ne dépende des versions du moment.
+Les sources sont dans `.github/epinglages.json`. Le moteur lit et écrit lui-même les paquets npm, après avoir contrôlé leur provenance ; ces versions sont fusionnées sans essai sur carte, après les tests de la page avec une fausse carte. DAP.js, React et esbuild restent suivis par Dependabot, à essayer sur une carte. Le paquet des drivers et le DAPLink passent par `.github/scripts/epingler.sh`, testé par `tests/epingler.bats` : ces tests partent de versions fixes, et l'un d'eux applique une mise à jour à une copie du dépôt puis y relance toute la suite bats, pour qu'aucun test ne dépende des versions du moment.
 
 La fusion change `.devcontainer/source/` : `publier-image` publie donc une nouvelle image (« Publier une nouvelle image »).
 

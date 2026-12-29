@@ -4,7 +4,15 @@
     "tests des commandes": "devcontainer.yml",
     "build & smoke-test": "devcontainer.yml"
   },
+  "preparation": "npm ci --prefix .devcontainer/source/flasher --ignore-scripts --no-audit --no-fund",
   "sources": {
+    "paquets": {
+      "type": "npm",
+      "dossier": ".devcontainer/source/flasher",
+      "depot": "steamicc/micropython-steami-editor",
+      "workflow": ".github/workflows/release.yml",
+      "paquets": ["@steamicc/board-connection", "@steamicc/docusaurus-steami"]
+    },
     "paquet": {
       "type": "commande",
       "verifier": "bash .github/scripts/epingler.sh paquet-verifier",
