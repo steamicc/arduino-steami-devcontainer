@@ -12,6 +12,7 @@ import {
   lireVersionSteami,
 } from '@steamicc/board-connection/micropython-logique';
 import { TamponLignes } from './console.js';
+import { brancherJacdac } from './jacdac.jsx';
 import {
   URL_REGLES_UDEV,
   messageRedemarrage,
@@ -246,6 +247,7 @@ $('maj-plus-tard').addEventListener('click', () => {
   afficherMaj();
 });
 
+brancherJacdac($('jacdac'), $('jacdac-modules'));
 afficherEncart();
 carte.abonner(suivre);
 carte.ecouterSerie(recevoir);

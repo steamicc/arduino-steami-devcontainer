@@ -7,8 +7,8 @@
 # déclarés, volontairement :
 # - docker : le FROM et les ARG de .devcontainer/source/Dockerfile
 #   (STEAMI_PAQUET, STEAMI_PIO, STEAMI_BLE, release et sha256 DAPLink) sont
-#   suivis par les robots suivre-paquet et suivre-daplink, et l'image de base
-#   change par une PR humaine ;
+#   suivis par le robot epinglages, et l'image de base change par une PR
+#   humaine ;
 # - devcontainers : les devcontainer.json sont versionnés par publier-image.
 version: 2
 updates:
@@ -26,8 +26,8 @@ updates:
       # Une version majeure d'action se monte à la main, une PR par action.
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
-  # Le paquet commun @steamicc/board-connection, DAP.js et esbuild : la page
-  # change, donc l'essayer sur une carte avant de fusionner.
+  # Les paquets communs @steamicc/*, DAP.js, React et esbuild : la page change,
+  # donc l'essayer sur une carte avant de fusionner.
   - package-ecosystem: npm
     directory: "/.devcontainer/source/flasher"
     schedule:

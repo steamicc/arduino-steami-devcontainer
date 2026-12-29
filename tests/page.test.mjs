@@ -159,6 +159,9 @@ class FauxElement {
   addEventListener(nom, fn) {
     this[nom] = fn;
   }
+  // React les lit dès son chargement, pour savoir ce que fait le navigateur.
+  style = {};
+  setAttribute() {}
 }
 
 let numero = 0;
