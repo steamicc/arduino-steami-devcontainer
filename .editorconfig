@@ -13,11 +13,11 @@ indent_style = space
 indent_size = 2
 
 # Commandes steami-* et scripts indentés de 4 espaces.
-[{.devcontainer/source/steami-*,.github/scripts/image-concernee.sh,.github/scripts/publier-image.sh,.github/scripts/suivre-daplink.sh}]
+[{.devcontainer/source/steami-*,.github/scripts/image-concernee.sh,.github/scripts/publier-image.sh}]
 indent_style = space
 indent_size = 4
 
-# Indenté de 2 espaces, comme smoke-test.sh, garde-fusion-auto.sh et suivre-paquet.sh.
+# Indenté de 2 espaces, comme smoke-test.sh, garde-fusion-auto.sh et epingler.sh.
 [.devcontainer/source/steami-historique.sh]
 indent_size = 2
 

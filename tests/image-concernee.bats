@@ -117,7 +117,7 @@ changer_version() {
   echo 'x' >> tests/x.bats
   echo 'x' >> .github/workflows/publier-image.yml
   echo 'x' >> .github/scripts/publier-image.sh
-  echo 'name: suivre-daplink' > .github/workflows/suivre-daplink.yml
+  echo 'name: epinglages' > .github/workflows/epinglages.yml
   commit
   decider
   [ "$status" -eq 0 ]

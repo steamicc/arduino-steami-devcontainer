@@ -58,25 +58,25 @@
 #     version a déjà un tag (publiée à la main entre-temps) est périmée :
 #     elle est signalée par un avertissement, à fermer, et ignorée ;
 #   - rien : aucun changement de l'image (docs, CI, tests).
-# Le robot `suivre-image` du modèle arduino-steami-starter suit ensuite
+# Le robot `epinglages` du modèle arduino-steami-starter suit ensuite
 # la nouvelle version de lui-même (chaque jour, ou à la demande).
 #
 # Version AAAA.MM.N : mois courant (UTC), N = 1 + le plus grand N des tags
 # du mois, ou 1. Elle ne recule jamais (voir le script).
 #
 # Les écritures (push de branche et de tag, PR, fusion) passent par un
-# jeton de l'App de l'organisation, comme suivre-paquet.yml : un tag
+# jeton de l'App de l'organisation, comme epinglages.yml : un tag
 # poussé avec GITHUB_TOKEN ne déclencherait pas devcontainer-publish, et
 # une PR ouverte avec lui ne déclencherait pas devcontainer.yml.
 # GITHUB_TOKEN ne sert qu'aux lectures.
 #
-# Prérequis : les mêmes que suivre-paquet.yml (secrets RELEASE_APP_ID et
-# RELEASE_APP_SECRET, App installée avec Contents, Pull requests et
-# Actions en écriture, plus Workflows en écriture pour `gh pr
-# update-branch`, « Allow auto-merge » et squash autorisés, ruleset « CI
+# Prérequis (CONTRIBUTING.md, « Prérequis, à régler une fois ») : secrets
+# RELEASE_APP_ID et RELEASE_APP_SECRET, App installée avec Contents, Pull
+# requests, Actions et Workflows en écriture (Workflows pour `gh pr
+# update-branch`), « Allow auto-merge » et squash autorisés, ruleset « CI
 # verte avant fusion » qui exige « tests des commandes » et « build &
 # smoke-test », sans acteur de contournement ; sans ce ruleset, la fusion
-# automatique n'est pas activée).
+# automatique n'est pas activée.
 #
 # La fusion automatique passe par la garde commune
 # .github/scripts/garde-fusion-auto.sh (copie à l'identique dans les dépôts
@@ -231,7 +231,7 @@ jobs:
             echo
             echo "Le tag déclenche \`devcontainer-publish\`, qui construit, teste et publie l'image : $GITHUB_SERVER_URL/$GH_REPO/actions/workflows/devcontainer-publish.yml?query=branch%3A$tag"
             echo
-            echo "Une fois l'image publiée, le robot \`suivre-image\` du modèle \`steamicc/arduino-steami-starter\` ouvre sa PR vers cette version."
+            echo "Une fois l'image publiée, le robot \`epinglages\` du modèle \`steamicc/arduino-steami-starter\` ouvre sa PR vers cette version."
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Cherche une PR d'image
@@ -416,7 +416,7 @@ jobs:
           La suite est automatique, une fois la PR fusionnée :
           1. le robot \`publier-image\` pose le tag \`devcontainer-$VERSION\` sur le commit fusionné ;
           2. ce tag déclenche \`devcontainer-publish\`, qui construit, teste et publie \`$IMAGE:$VERSION\` ;
-          3. le robot \`suivre-image\` du modèle \`steamicc/arduino-steami-starter\` ouvre sa PR vers cette version.
+          3. le robot \`epinglages\` du modèle \`steamicc/arduino-steami-starter\` ouvre sa PR vers cette version.
           EOT
           url=$(gh pr create --base main --head "$BRANCHE" \
             --title "chore: image $VERSION" \

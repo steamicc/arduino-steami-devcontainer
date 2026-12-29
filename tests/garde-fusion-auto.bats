@@ -1,11 +1,11 @@
 #!/usr/bin/env bats
 # Tests de la garde commune de fusion automatique (.github/scripts/garde-fusion-auto.sh)
-# et de son appel par les robots suivre-paquet, suivre-daplink et publier-image.
+# et de son appel par le robot publier-image.
 # Lancer : bats tests/garde-fusion-auto.bats
 #
 # Le script est une copie à l'identique de la garde commune des dépôts steamicc :
 # son comportement est testé avec sa source. Ici, on vérifie que la copie n'a pas
-# été modifiée, et que les robots l'appellent avec les deux checks exigés par le
+# été modifiée, et que publier-image l'appelle avec les deux checks exigés par le
 # ruleset « CI verte avant fusion ». Pour mettre la garde à jour : modifier la
 # source commune, recopier le fichier, puis changer REFERENCE ci-dessous.
 
@@ -74,46 +74,6 @@ jeton_actions() {
 # permission Workflows, GitHub refuse ce push si main a changé un workflow.
 jeton_workflows() {
   grep -qxF '          permission-workflows: write' "$RACINE/.github/workflows/$1"
-}
-
-@test "suivre-paquet : la fusion automatique passe par la garde commune, avec les deux checks exigés" {
-  appel_de_la_garde suivre-paquet.yml
-}
-
-@test "suivre-paquet : plus de garde écrite dans le workflow" {
-  plus_de_garde_inline suivre-paquet.yml
-}
-
-@test "suivre-paquet : la garde reçoit le jeton de l'App et le slug du robot" {
-  jeton_de_l_app suivre-paquet.yml "steps.comparaison.outputs.action != ''"
-}
-
-@test "suivre-paquet : le jeton de l'App peut relancer un check rouge (actions: write)" {
-  jeton_actions suivre-paquet.yml
-}
-
-@test "suivre-paquet : le jeton de l'App peut rebaser une PR en retard (workflows: write)" {
-  jeton_workflows suivre-paquet.yml
-}
-
-@test "suivre-daplink : la fusion automatique passe par la garde commune, avec les deux checks exigés" {
-  appel_de_la_garde suivre-daplink.yml
-}
-
-@test "suivre-daplink : plus de garde écrite dans le workflow" {
-  plus_de_garde_inline suivre-daplink.yml
-}
-
-@test "suivre-daplink : la garde reçoit le jeton de l'App et le slug du robot" {
-  jeton_de_l_app suivre-daplink.yml "steps.comparaison.outputs.action != ''"
-}
-
-@test "suivre-daplink : le jeton de l'App peut relancer un check rouge (actions: write)" {
-  jeton_actions suivre-daplink.yml
-}
-
-@test "suivre-daplink : le jeton de l'App peut rebaser une PR en retard (workflows: write)" {
-  jeton_workflows suivre-daplink.yml
 }
 
 @test "publier-image : la fusion automatique passe par la garde commune, avec les deux checks exigés" {
