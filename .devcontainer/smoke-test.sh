@@ -80,7 +80,7 @@ ok "paquet STeaMi $PAQUET"
 
 # Page « Téléverser » : construite, d'un seul tenant (rien à télécharger).
 PAGE=/opt/steami/flasher
-for f in index.html app.js; do
+for f in index.html app.js app.css; do
   [ -s "$PAGE/$f" ] || echec "page « Téléverser » : $PAGE/$f absent ou vide"
 done
 if grep -qE '^(import|export) .* from ' "$PAGE/app.js"; then

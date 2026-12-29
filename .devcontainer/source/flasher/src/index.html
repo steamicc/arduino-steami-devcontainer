@@ -4,44 +4,39 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Téléverser sur la STeaMi</title>
-<style>
-  :root { color-scheme: light dark; }
-  body { font-family: system-ui, sans-serif; max-width: 760px; margin: 1.5em auto; padding: 0 16px; line-height: 1.4; }
-  h1 { font-size: 1.5em; }
-  #bandeau { padding: .6em .8em; border-radius: 6px; background: rgba(128, 128, 128, .15); margin-bottom: 1em; }
-  #encart { padding: .6em .8em; border-radius: 6px; border: 2px solid #c60; margin-bottom: 1em; }
-  #encart[hidden] { display: none; }
-  #maj-daplink { padding: .6em .8em; border-radius: 6px; border: 2px solid #07a; margin-bottom: 1em; }
-  #maj-daplink[hidden], #maj-etapes[hidden], #maj-aide[hidden] { display: none; }
-  #maj-daplink a.bouton { display: inline-block; font-size: 1em; padding: .5em .9em; border: 1px solid currentColor; border-radius: 4px; text-decoration: none; }
-  button { font-size: 1em; margin: 0 .5em .5em 0; padding: .5em .9em; }
-  progress { width: 100%; height: 1.2em; }
-  #etat { font-weight: bold; margin: .5em 0; }
-  #message { min-height: 1.4em; }
-  #console { background: #111; color: #9f9; height: 320px; overflow: auto; padding: .5em; white-space: pre-wrap; word-break: break-all; border-radius: 6px; }
-</style>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="app.css">
 </head>
 <body>
-<h1>Téléverser sur la STeaMi</h1>
+<header>
+  <div>
+    <img src="logo.svg" alt="" width="40" height="40">
+    <h1>Téléverser sur la STeaMi</h1>
+  </div>
+</header>
 
-<div id="encart" hidden></div>
+<main>
+<div id="encart" class="carte" hidden></div>
 
-<div id="bandeau">Chargement…</div>
-
-<div>
-  <button id="connecter" type="button">Connecter la carte</button>
-  <button id="deconnecter" type="button" disabled>Déconnecter</button>
-  <button id="televerser" type="button" disabled>Téléverser</button>
-  <button id="redemarrer" type="button" disabled>Redémarrer la carte</button>
-  <button id="effacer" type="button">Effacer la console</button>
+<div class="carte">
+  <div class="barre entete">
+    <p id="bandeau">Chargement…</p>
+    <span id="etat">Carte non connectée</span>
+  </div>
+  <div class="barre">
+    <button id="connecter" class="principal" type="button">Connecter la carte</button>
+    <button id="televerser" class="principal" type="button" disabled>Téléverser</button>
+    <button id="redemarrer" type="button" disabled>Redémarrer la carte</button>
+    <button id="deconnecter" type="button" disabled>Déconnecter</button>
+  </div>
+  <progress id="progression" max="1" value="0" aria-label="Avancement du téléversement"></progress>
+  <div id="message" role="status"></div>
 </div>
 
-<div id="etat">Carte non connectée</div>
-
-<div id="maj-daplink" hidden>
+<div id="maj-daplink" class="carte" hidden>
   <p id="maj-texte"></p>
-  <div>
-    <button id="maj-ouvrir" type="button">Mettre à jour…</button>
+  <div class="barre">
+    <button id="maj-ouvrir" class="principal" type="button">Mettre à jour…</button>
     <button id="maj-plus-tard" type="button">Plus tard</button>
   </div>
   <ol id="maj-etapes" hidden>
@@ -53,11 +48,14 @@
   <p id="maj-aide" hidden>Si le lecteur <strong>MAINTENANCE</strong> n'apparaît pas, ou pour ne pas débrancher la batterie, créez un fichier vide nommé <code>START_BL.ACT</code> sur le lecteur de la carte (<strong>STEAMI</strong>) : la carte redémarre sur le lecteur <strong>MAINTENANCE</strong>. Sous Windows, vérifiez que le fichier ne s'appelle pas <code>START_BL.ACT.txt</code> (affichez les extensions de noms de fichiers). <a href="https://wiki.steami.cc/docs/software/arduino/outils/codespace#le-bouton-redémarrer-la-carte-ne-fonctionne-pas" target="_blank" rel="noopener">Plus d'aide sur le wiki</a></p>
 </div>
 
-<progress id="progression" max="1" value="0"></progress>
-<div id="message" role="status"></div>
-
-<h2>Console série</h2>
-<pre id="console" aria-live="off"></pre>
+<section class="carte" aria-labelledby="titre-console">
+  <div class="barre entete">
+    <h2 id="titre-console">Console série</h2>
+    <button id="effacer" type="button">Effacer la console</button>
+  </div>
+  <pre id="console" aria-live="off" tabindex="0" aria-labelledby="titre-console"></pre>
+</section>
+</main>
 
 <script type="module" src="app.js"></script>
 </body>

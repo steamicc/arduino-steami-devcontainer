@@ -2,6 +2,7 @@
 // @steamicc/board-connection, que le wiki et l'éditeur utilisent aussi. Tout ce
 // qui parle à la carte s'y corrige.
 import './dapjs.js';
+import './style.css';
 import { carte } from '@steamicc/board-connection/carte';
 import { ErreurLecteur, etatWebUSB } from '@steamicc/board-connection/carte-logique';
 import { estSteami } from '@steamicc/board-connection/daplink';
@@ -86,12 +87,14 @@ async function verifierDaplink() {
 }
 
 function afficher(texte) {
+  $('message').className = '';
   $('message').textContent = texte;
 }
 
 // L'accès refusé s'accompagne d'un lien vers la page udev du wiki.
 function afficherErreur(erreur) {
   afficher(phraseErreur(erreur));
+  $('message').className = 'erreur';
   if (erreur.raison !== 'acces-refuse') return;
   const lien = document.createElement('a');
   lien.href = URL_REGLES_UDEV;
@@ -117,6 +120,7 @@ function suivre(nouveau) {
   etat = nouveau;
   if (etat.connectee !== avant.connectee) {
     $('etat').textContent = etat.connectee ? 'Carte connectée' : 'Carte non connectée';
+    $('etat').className = etat.connectee ? 'connectee' : '';
     if (etat.connectee) {
       decodeur = new TextDecoder();
       afficher('');
