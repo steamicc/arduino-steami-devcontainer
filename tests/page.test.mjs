@@ -123,8 +123,13 @@ class FauxElement {
   }
   append(...enfants) {
     for (const enfant of enfants) {
-      if (enfant instanceof FauxElement) enfant.parent = this;
-      this.enfants.push(enfant);
+      if (typeof enfant === 'string') {
+        this.#texte += enfant;
+        FauxElement.ecrits += enfant.length;
+      } else {
+        enfant.parent = this;
+        this.enfants.push(enfant);
+      }
     }
   }
   remove() {
@@ -294,6 +299,37 @@ test('effacer : la console se vide, puis ne montre que la suite', async () => {
   carte.ecrire('après\n');
   await jusqua(() => page.texte() !== '', 'console');
   assert.equal(page.texte(), 'après\n');
+});
+
+test('console : un texte sans retour à la ligne s’affiche, puis continue sur place', async () => {
+  const carte = fausseCarte('0839A');
+  const page = await ouvrirPage([carte]);
+  await page.connecter();
+  carte.ecrire('21 ');
+  await jusqua(() => page.texte() === '21 ', 'début de ligne');
+  carte.ecrire('22 ');
+  await jusqua(() => page.texte() === '21 22 ', 'suite');
+  assert.equal(page.element('console').childElementCount, 1);
+  carte.ecrire('23\nautre\nfin');
+  await jusqua(() => page.texte() === '21 22 23\nautre\nfin', 'fin de ligne');
+  carte.ecrire('\n');
+  await jusqua(() => page.texte() === '21 22 23\nautre\nfin\n', 'dernière ligne');
+  assert.equal(page.element('console').childElementCount, 3);
+  page.element('effacer').click();
+  carte.ecrire('après');
+  await jusqua(() => page.texte() === 'après', 'effacement');
+});
+
+test('console pleine de texte sans retour à la ligne : chaque écriture reste courte', async () => {
+  const carte = fausseCarte('0839A');
+  const page = await ouvrirPage([carte]);
+  await page.connecter();
+  carte.ecrire('mesure 21 ; '.repeat(1000));
+  await jusqua(() => page.texte().length >= 12000, 'console');
+  const avant = FauxElement.ecrits;
+  carte.ecrire('fin');
+  await jusqua(() => page.texte().endsWith('fin'), 'suite');
+  assert.ok(FauxElement.ecrits - avant < 100, `${FauxElement.ecrits - avant} caractères`);
 });
 
 test('onglet fermé : lecture arrêtée et interface rendue', async () => {
