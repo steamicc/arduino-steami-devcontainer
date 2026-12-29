@@ -83,7 +83,7 @@ PAGE=/opt/steami/flasher
 for f in index.html app.js app.css; do
   [ -s "$PAGE/$f" ] || echec "page « Téléverser » : $PAGE/$f absent ou vide"
 done
-if grep -qE '^(import|export) .* from ' "$PAGE/app.js"; then
+if grep -qE '(^|[;}])import *[{*"]' "$PAGE/app.js"; then
   echec "page « Téléverser » : app.js importe un autre fichier"
 fi
 ok "page « Téléverser »"

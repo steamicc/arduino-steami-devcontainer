@@ -231,6 +231,22 @@ progress::-webkit-progress-value {
   margin-bottom: 0;
 }
 
+summary {
+  font-size: 1.05rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* Les couleurs que le tableau Jacdac attend du site qui l'affiche. */
+#jacdac-modules {
+  --ifm-background-surface-color: var(--surface);
+  --ifm-color-emphasis-200: color-mix(in srgb, var(--encre) 12%, var(--surface));
+  --ifm-color-emphasis-300: var(--bordure);
+  --ifm-color-emphasis-500: color-mix(in srgb, var(--encre) 50%, var(--surface));
+  --ifm-color-emphasis-700: var(--gris);
+  --ifm-color-warning-contrast-background: var(--accent-fond);
+}
+
 #console {
   height: 320px;
   margin: 0;

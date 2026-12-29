@@ -6,7 +6,7 @@
 # Chaque version est figée à l'exacte : changer une version, c'est publier une
 # nouvelle image. Les versions des outils (STEAMI_PIO, STEAMI_BLE, et ststm32 /
 # framework-arduinoststm32 dans amorcage/platformio.ini) viennent d'outils.json
-# d'arduino-steami-lib, au tag du paquet : le workflow suivre-paquet.yml les
+# d'arduino-steami-lib, au tag du paquet : le workflow epinglages.yml les
 # réécrit avec STEAMI_PAQUET.
 #
 # amd64 seulement (architecture de Codespaces).
@@ -65,7 +65,7 @@ RUN set -eu; \
     ln -s /opt/steami/venv/bin/pio /usr/local/bin/pio
 USER vscode
 # Version de PlatformIO Core (une seule source : le smoke-test la relit, le
-# workflow suivre-paquet.yml la réécrit).
+# workflow epinglages.yml la réécrit).
 ARG STEAMI_PIO=6.1.19
 RUN set -eu; \
     python -m venv /opt/steami/venv; \
@@ -74,7 +74,7 @@ RUN set -eu; \
 
 # Drivers : le paquet Arduino « STeaMi » (steamicc/arduino-steami), le même que
 # celui de l'Arduino IDE, au tag fixé par STEAMI_PAQUET (une seule source de
-# vérité : le workflow suivre-paquet.yml lit et met à jour cette ligne).
+# vérité : le workflow epinglages.yml lit et met à jour cette ligne).
 ARG STEAMI_PAQUET=v0.108.8
 RUN git clone --depth 1 --branch "$STEAMI_PAQUET" \
       https://github.com/steamicc/arduino-steami.git /opt/steami/libs/STeaMi \
@@ -83,12 +83,12 @@ RUN git clone --depth 1 --branch "$STEAMI_PAQUET" \
 
 # Définition de la carte : absente du paquet, copiée dans le dépôt de l'image
 # depuis boards/steami.json d'arduino-steami-lib, au tag du paquet (le workflow
-# suivre-paquet.yml la recopie avec STEAMI_PAQUET, voir CONTRIBUTING.md).
+# epinglages.yml la recopie avec STEAMI_PAQUET, voir CONTRIBUTING.md).
 COPY --chown=vscode:vscode boards /opt/steami/boards
 
 # Bibliothèque tierce : STM32duinoBLE, que le paquet déclare (depends) et dont
 # les exemples BLE ont besoin, à la version de STEAMI_BLE (une seule source : le
-# smoke-test la relit, le workflow suivre-paquet.yml la réécrit).
+# smoke-test la relit, le workflow epinglages.yml la réécrit).
 ARG STEAMI_BLE=1.5.0
 RUN mkdir -p /opt/steami/libs \
     && pio pkg install --storage-dir /opt/steami/libs -l "stm32duino/STM32duinoBLE@${STEAMI_BLE}"

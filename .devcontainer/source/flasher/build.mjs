@@ -13,6 +13,9 @@ await build({
   format: 'esm',
   target: 'es2022',
   charset: 'utf8',
+  jsx: 'transform',
+  define: { 'process.env.NODE_ENV': '"production"' },
+  minify: true,
   logLevel: 'info',
 });
 for (const fichier of ['index.html', 'favicon.svg', 'logo.svg']) {
@@ -21,7 +24,7 @@ for (const fichier of ['index.html', 'favicon.svg', 'logo.svg']) {
 
 // Les licences de ce que app.js contient.
 await mkdir(ici('dist/licences'));
-for (const paquet of ['dapjs', '@steamicc/board-connection']) {
+for (const paquet of ['dapjs', '@steamicc/board-connection', 'react']) {
   const nom = paquet.split('/').at(-1);
   await cp(ici(`node_modules/${paquet}/LICENSE`), ici(`dist/licences/${nom}.txt`));
 }
