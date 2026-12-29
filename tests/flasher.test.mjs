@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { TamponLignes } from '../.devcontainer/source/flasher/console.js';
+import { LONGUEUR_MAX, TamponLignes } from '../.devcontainer/source/flasher/console.js';
 import {
   decisionMiseAJour,
   estSteami,
@@ -21,7 +21,7 @@ import {
   texteMiseAJour,
 } from '../.devcontainer/source/flasher/support.js';
 
-test('TamponLignes : ne renvoie que les lignes complètes', () => {
+test('TamponLignes : ajouter ne renvoie que les lignes complètes', () => {
   const t = new TamponLignes();
   assert.deepEqual(t.ajouter('a\nb'), ['a']);
   assert.deepEqual(t.ajouter('c\n'), ['bc']);
@@ -42,6 +42,24 @@ test('TamponLignes : vider remet le tampon à zéro', () => {
   t.vider();
   assert.deepEqual(t.lignes, []);
   assert.deepEqual(t.ajouter('c\n'), ['c']);
+});
+
+test('TamponLignes : montre la ligne en cours', () => {
+  const t = new TamponLignes();
+  t.ajouter('21 ');
+  t.ajouter('22 ');
+  assert.deepEqual(t.lignes, ['21 22 ']);
+  t.ajouter('fin\nsuite');
+  assert.deepEqual(t.lignes, ['21 22 fin', 'suite']);
+});
+
+test('TamponLignes : coupe une ligne trop longue, sans rien perdre', () => {
+  const t = new TamponLignes();
+  const texte = 'mesure 21 ; '.repeat(1000);
+  for (let i = 0; i < texte.length; i += 62) t.ajouter(texte.slice(i, i + 62));
+  assert.ok(t.lignes.length > 1);
+  assert.ok(t.lignes.every((ligne) => ligne.length <= LONGUEUR_MAX));
+  assert.equal(t.lignes.join(''), texte);
 });
 
 test('etatWebUSB', () => {
