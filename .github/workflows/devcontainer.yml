@@ -29,7 +29,7 @@ name: devcontainer
 on:
   pull_request:
   # Lancement à la main sur une branche (Actions, « Run workflow ») : construit
-  # toujours l'image. La PR de suivre-paquet.yml n'en a pas besoin : ouverte
+  # toujours l'image. La PR d'epinglages.yml n'en a pas besoin : ouverte
   # avec le jeton de l'App, elle déclenche pull_request.
   workflow_dispatch:
   # Chaque lundi, sur main : construit toujours l'image (dérive externe, voir
