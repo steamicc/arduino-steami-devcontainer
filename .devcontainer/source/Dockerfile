@@ -133,8 +133,8 @@ COPY --from=page --chown=vscode:vscode /page/dist /opt/steami/flasher
 
 # Firmware DAPLink de la STeaMi, embarqué pour que la page propose la mise à jour
 # sans réseau : release et SHA256 fixés ici (le smoke-test les relit).
-ARG STEAMI_DAPLINK_RELEASE=2026-12-29.7
-ARG STEAMI_DAPLINK_SHA256=7c40d02f4361366713bd403aea16a938dac5d3a9efb65e821dc9d2e9ad7bb531
+ARG STEAMI_DAPLINK_RELEASE=2026-12-30.8
+ARG STEAMI_DAPLINK_SHA256=9da14acb15ee197c0e5a082e56a13cd7e06ab3e27c023f87ce30fd385184b087
 RUN mkdir -p /opt/steami/flasher/daplink \
     && curl -fsSL -o /opt/steami/flasher/daplink/firmware.bin \
       "https://github.com/steamicc/DAPLink/releases/download/${STEAMI_DAPLINK_RELEASE}/stm32f103xb_steami32_if_crc.bin" \
