@@ -9,6 +9,7 @@ Les tests des commandes n'ont pas besoin de l'image : ils utilisent des faux `pi
 ```sh
 bats tests/
 python3 -m unittest discover -s tests -p 'test_*.py'
+pipx run ruff==0.17.6 check .   # contrôle du Python, exigé en CI
 (cd .devcontainer/source/flasher && npm ci && npm test)
 ```
 
