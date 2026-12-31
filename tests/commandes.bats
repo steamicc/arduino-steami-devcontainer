@@ -2,6 +2,8 @@
 # Tests des commandes steami-exemples, steami-compiler et steami-copier.
 # Lancer : bats tests/commandes.bats
 
+bats_require_minimum_version 1.5.0
+
 setup() {
   export GIT_AUTHOR_NAME=Test GIT_AUTHOR_EMAIL=test@example.org
   export GIT_COMMITTER_NAME=Test GIT_COMMITTER_EMAIL=test@example.org
@@ -21,7 +23,7 @@ setup() {
   git -C "$DEPOT" init -q
   git -C "$DEPOT" add -A
   git -C "$DEPOT" commit -q -m init
-  cd "$DEPOT"
+  cd "$DEPOT" || return 1
 }
 
 teardown() {
@@ -107,11 +109,11 @@ teardown() {
 
 @test "message_d_accueil_exact" {
   n="$BATS_TEST_DIRNAME/../.devcontainer/source/first-run-notice.txt"
-  ! grep -q "envoie le programme" "$n"
+  run ! grep -q "envoie le programme" "$n"
   grep -q "prépare l'envoi" "$n"
-  ! grep -q "n'en montre qu'un" "$n"
+  run ! grep -q "n'en montre qu'un" "$n"
   grep -q "Stop Current Codespace" "$n"
-  ! grep -q "Stop codespace" "$n"
+  run ! grep -q "Stop codespace" "$n"
 }
 
 @test "compiler_src" {

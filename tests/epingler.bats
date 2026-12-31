@@ -61,7 +61,7 @@ GH
 
   export EPINGLAGE_NOTE="$BATS_TEST_TMPDIR/note"
   : > "$EPINGLAGE_NOTE"
-  cd "$DEPOT"
+  cd "$DEPOT" || return 1
 }
 
 # release <tag> [<fichier> <empreinte>] : le JSON d'une release.

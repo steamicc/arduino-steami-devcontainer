@@ -26,7 +26,7 @@ setup() {
   echo '# Doc' > "$DEPOT/docs/guide.md"
   echo '@test "x" { true; }' > "$DEPOT/tests/x.bats"
   git -C "$DEPOT" init -q -b main
-  cd "$DEPOT"
+  cd "$DEPOT" || return 1
   git add -A
   git commit -q -m "init"
   BASE=$(git rev-parse HEAD)
