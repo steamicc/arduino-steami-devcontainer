@@ -159,6 +159,7 @@ jobs:
     needs: publish
     if: github.repository == 'steamicc/arduino-steami-devcontainer'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions: {}
     steps:
       - name: Jeton pour les robots en aval
