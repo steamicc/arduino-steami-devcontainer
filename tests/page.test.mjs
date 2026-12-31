@@ -3,6 +3,7 @@
 // Lancer : npm test, dans .devcontainer/source/flasher
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 
 const OCTETS_PAR_LECTURE = 62;
 const attendre = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -111,9 +112,11 @@ after(() => {
   for (const page of pages) page.fermerOnglet();
 });
 
-// Élément du document. FauxElement.ecrits : caractères écrits dans la page.
+// Élément du document. compte.ecrits : caractères écrits dans la page.
 class FauxElement {
-  static ecrits = 0;
+  constructor(compte) {
+    this.compte = compte;
+  }
   #texte = '';
   enfants = [];
   parent = null;
@@ -126,7 +129,7 @@ class FauxElement {
   set textContent(texte) {
     this.replaceChildren();
     this.#texte = texte;
-    FauxElement.ecrits += texte.length;
+    this.compte.ecrits += texte.length;
   }
   // Vingt points par ligne.
   get scrollHeight() {
@@ -142,7 +145,7 @@ class FauxElement {
     for (const enfant of enfants) {
       if (typeof enfant === 'string') {
         this.#texte += enfant;
-        FauxElement.ecrits += enfant.length;
+        this.compte.ecrits += enfant.length;
       } else {
         enfant.parent = this;
         this.enfants.push(enfant);
@@ -164,17 +167,24 @@ class FauxElement {
   setAttribute() {}
 }
 
-let numero = 0;
+// Le script de la page reçoit son document en paramètre : les pages des tests
+// précédents, encore ouvertes, écrivent dans le leur et pas dans la suivante.
+const lancerPage = new Function(
+  'document',
+  await readFile(new URL('../.devcontainer/source/flasher/dist/app.js', import.meta.url), 'utf8'),
+);
+
 // Charge une page neuve ; cartes : les appareils déjà autorisés ; fichiers : ce
 // que donne le serveur, par chemin (objet pour du JSON, Uint8Array sinon).
 async function ouvrirPage(cartes, fichiers = {}) {
   const elements = {};
-  const element = (id) => (elements[id] ??= new FauxElement());
+  const compte = { ecrits: 0 };
+  const element = (id) => (elements[id] ??= new FauxElement(compte));
   const evenements = {};
   globalThis.window = globalThis;
   globalThis.top = globalThis;
   globalThis.self = globalThis;
-  globalThis.document = { getElementById: element, createElement: () => new FauxElement() };
+  globalThis.document = { getElementById: element, createElement: () => new FauxElement(compte) };
   globalThis.addEventListener = (nom, fn) => {
     evenements[nom] = fn;
   };
@@ -184,7 +194,9 @@ async function ouvrirPage(cartes, fichiers = {}) {
     if (contenu === undefined) return { ok: false };
     return { ok: true, json: async () => contenu, arrayBuffer: async () => contenu.slice().buffer };
   };
+  const periodiques = []; // ce que la page fait à intervalle régulier
   globalThis.setInterval = (...args) => {
+    periodiques.push(args[0]);
     const id = vraiIntervalle(...args);
     minuteries.push(id);
     return id;
@@ -201,15 +213,17 @@ async function ouvrirPage(cartes, fichiers = {}) {
       },
     },
   });
-  numero += 1;
-  await import(`../.devcontainer/source/flasher/dist/app.js?page=${numero}`);
+  lancerPage(globalThis.document);
   const page = {
     element,
+    ecrits: () => compte.ecrits,
     etat: () => element('etat').textContent,
     message: () => element('message').textContent,
     texte: () => element('console').textContent,
     debrancher: (device) => evenements['usb disconnect']({ device }),
     fermerOnglet: () => evenements.pagehide(),
+    // Ce que ses minuteries feront un jour, tout de suite.
+    rafraichir: () => periodiques.forEach((fn) => fn()),
     async connecter() {
       element('connecter').click();
       await jusqua(() => page.etat() === 'Carte connectée', 'connexion');
@@ -306,10 +320,10 @@ test('console pleine : un rafraîchissement n’écrit que les nouvelles lignes'
   const page = await ouvrirPage([carte]);
   await page.connecter();
   await remplir(page, carte);
-  const avant = FauxElement.ecrits;
+  const avant = page.ecrits();
   carte.ecrire('une de plus\n');
   await jusqua(() => page.texte().includes('une de plus'), 'console');
-  assert.ok(FauxElement.ecrits - avant < 100, `${FauxElement.ecrits - avant} caractères`);
+  assert.ok(page.ecrits() - avant < 100, `${page.ecrits() - avant} caractères`);
   const lignes = page.texte().split('\n');
   assert.equal(lignes.length, 2001); // 2000 lignes, chacune avec sa fin
   assert.equal(lignes[0], 'ligne 101');
@@ -366,10 +380,10 @@ test('console pleine de texte sans retour à la ligne : chaque écriture reste c
   await page.connecter();
   carte.ecrire('mesure 21 ; '.repeat(1000));
   await jusqua(() => page.texte().length >= 12000, 'console');
-  const avant = FauxElement.ecrits;
+  const avant = page.ecrits();
   carte.ecrire('fin');
   await jusqua(() => page.texte().endsWith('fin'), 'suite');
-  assert.ok(FauxElement.ecrits - avant < 100, `${FauxElement.ecrits - avant} caractères`);
+  assert.ok(page.ecrits() - avant < 100, `${page.ecrits() - avant} caractères`);
 });
 
 test('onglet fermé : lecture arrêtée et interface rendue', async () => {
@@ -437,6 +451,17 @@ test('téléverser : un programme recompilé entre-temps n’est pas envoyé', a
   await televerser(page);
   assert.match(page.message(), /^Le programme vient de changer/);
   assert.deepEqual(carte.flash, []);
+});
+
+test('une page restée ouverte n’écrit pas dans la suivante', async () => {
+  const jamaisConnectee = await ouvrirPage([fausseCarte('9904B')], PROGRAMME);
+  const page = await ouvrirPage([fausseCarte('0839A')], PROGRAMME);
+  await page.connecter();
+  await jusqua(() => page.element('televerser').disabled === false, 'bouton « Téléverser »');
+  jamaisConnectee.rafraichir();
+  await attendre(20);
+  assert.equal(page.element('televerser').disabled, false);
+  assert.equal(page.etat(), 'Carte connectée');
 });
 
 test('redémarrer : dit si le DAPLink l’a fait', async () => {
