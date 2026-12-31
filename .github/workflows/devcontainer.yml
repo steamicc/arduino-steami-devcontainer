@@ -75,6 +75,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends bats
 
+      - name: Lint Python (ruff)
+        run: pipx run ruff==0.17.6 check --output-format=github .
+
       - name: Tests bats
         run: bats tests/
 

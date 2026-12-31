@@ -1,0 +1,7 @@
+# Configuration de ruff (version épinglée dans .github/workflows/devcontainer.yml).
+# Erreurs réelles seulement : pas de règle de style, pas de format imposé.
+target-version = "py310"
+
+[lint]
+# F : pyflakes ; E9 : syntaxe ; B : pièges courants (bugbear).
+select = ["F", "E9", "B"]
