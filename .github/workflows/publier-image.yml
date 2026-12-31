@@ -122,6 +122,7 @@ jobs:
     # le tag et la PR partent du commit de l'événement.
     if: github.repository == 'steamicc/arduino-steami-devcontainer' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
