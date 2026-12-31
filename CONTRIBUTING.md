@@ -87,7 +87,7 @@ La fusion change `.devcontainer/source/` : `publier-image` publie donc une nouve
 
 - Les secrets `RELEASE_APP_ID` et `RELEASE_APP_SECRET` (ceux d'`arduino-steami-lib`, dans le dépôt ou l'organisation) et l'App correspondante installée sur ce dépôt, avec Actions, Contents, Issues et Pull requests en écriture, plus Workflows en écriture pour `publier-image` (mise à jour ou rebase d'une PR d'image quand `main` a reçu des changements de `.github/workflows/`).
 - « Allow auto-merge » et « Allow squash merging » activés (Settings, General, Pull Requests).
-- Un ruleset « CI verte avant fusion » sur `main` qui exige les checks « tests des commandes » et « build & smoke-test », sans acteur de contournement (Settings, Rules, Rulesets, « Require status checks to pass »). Sans lui, la fusion automatique fusionnerait même une CI rouge : les robots ne l'activent pas.
+- Un ruleset « CI verte avant fusion » sur `main` qui exige les checks `ci-ok` et `pr-title`, sans acteur de contournement (Settings, Rules, Rulesets, « Require status checks to pass »). Sans lui, la fusion automatique fusionnerait même une CI rouge : les robots ne l'activent pas.
 
 ## Mettre à jour le firmware DAPLink
 

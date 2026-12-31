@@ -74,8 +74,7 @@
 # RELEASE_APP_ID et RELEASE_APP_SECRET, App installée avec Contents, Pull
 # requests, Actions et Workflows en écriture (Workflows pour `gh pr
 # update-branch`), « Allow auto-merge » et squash autorisés, ruleset « CI
-# verte avant fusion » qui exige « tests des commandes » et « build &
-# smoke-test », sans acteur de contournement ; sans ce ruleset, la fusion
+# verte avant fusion » qui exige `ci-ok` et `pr-title`, sans acteur de contournement ; sans ce ruleset, la fusion
 # automatique n'est pas activée.
 #
 # La fusion automatique passe par la garde commune
@@ -481,7 +480,7 @@ jobs:
 
       # La garde commune (.github/scripts/garde-fusion-auto.sh, copie à l'identique,
       # tests/garde-fusion-auto.bats) refuse un fork ou un autre auteur que le
-      # robot, exige les deux jobs de devcontainer.yml sur la branche par défaut
+      # robot, exige `ci-ok` et `pr-title` sur la branche par défaut
       # sans contournement possible, respecte brouillon et « garder-ouverte »,
       # relance une fois un check exigé rouge, puis fait échouer le run : une
       # PR d'image rouge n'est jamais fusionnée et retient tous les changements
@@ -510,4 +509,4 @@ jobs:
               exit 0
             fi
           fi
-          bash .github/scripts/garde-fusion-auto.sh "$GITHUB_REPOSITORY" "$PR" "$APP_SLUG" "tests des commandes" "build & smoke-test"
+          bash .github/scripts/garde-fusion-auto.sh "$GITHUB_REPOSITORY" "$PR" "$APP_SLUG" ci-ok pr-title

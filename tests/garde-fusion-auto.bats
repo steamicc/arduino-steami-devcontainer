@@ -16,7 +16,7 @@ REFERENCE=35c146bd209a4127ede43aabed5907e6e03c67c7efb0cbc4fa2ffda4cc10515d
 setup() {
   RACINE="$BATS_TEST_DIRNAME/.."
   SCRIPT="$RACINE/.github/scripts/garde-fusion-auto.sh"
-  APPEL='bash .github/scripts/garde-fusion-auto.sh "$GITHUB_REPOSITORY" "$PR" "$APP_SLUG" "tests des commandes" "build & smoke-test"'
+  APPEL='bash .github/scripts/garde-fusion-auto.sh "$GITHUB_REPOSITORY" "$PR" "$APP_SLUG" ci-ok pr-title'
 }
 
 # etape <workflow> : le bloc de l'étape « Active la fusion automatique ».
