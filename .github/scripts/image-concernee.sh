@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # =====================================================================
 # image-concernee.sh : une PR peut-elle changer l'image ? Appelé par le
-# job « build & smoke-test » de .github/workflows/devcontainer.yml.
+# job `build` de .github/workflows/devcontainer.yml.
 #
 #   image-concernee.sh <base> <tête> [<branche de tête>]
 #       Liste les fichiers changés par la PR (git diff base...tête, depuis

@@ -5,7 +5,7 @@
 #
 # Une PR qui ne touche aucune entrée de l'image (docs, tests, autres
 # workflows, dont devcontainer-publish.yml, que ce workflow ne lance pas)
-# ne construit rien : « build & smoke-test » finit vert en quelques
+# ne construit rien : `build` finit vert en quelques
 # secondes avec la notice « construction sautée ». La PR « chore: image »
 # du robot publier-image (branche chore/image-*) construit toujours, même
 # si elle ne change que les deux devcontainer.json : c'est le dernier
@@ -13,8 +13,8 @@
 # une branche à jour, deux changements de l'image peuvent s'y combiner).
 # La liste des entrées et la règle sont dans .github/scripts/image-concernee.sh ;
 # dans le doute (liste des changements impossible), l'image est construite.
-# Les deux jobs tournent toujours, sous les mêmes noms : le ruleset « CI
-# verte avant fusion » les exige sur chaque PR.
+# Les jobs tournent toujours. `ci-ok` les résume : c'est le check qu'exige
+# le ruleset « CI verte avant fusion », ne pas le renommer.
 #
 # Aucun push sur main ne construit : devcontainer-publish.yml reconstruit,
 # teste et publie l'image au tag. Rien n'est publié ici. Seul le cron du
@@ -46,8 +46,8 @@ permissions:
   contents: read
 
 jobs:
-  tests:
-    name: tests des commandes
+  lint:
+    name: lint
     timeout-minutes: 15
     # Ne pas tourner dans les forks.
     if: github.repository == 'steamicc/arduino-steami-devcontainer'
@@ -70,13 +70,22 @@ jobs:
           git ls-files -z '*.sh' | controler --shell=bash
           git ls-files -z '*.bats' | controler --shell=bats
 
+      - name: Lint Python (ruff)
+        run: pipx run ruff==0.17.6 check --output-format=github .
+
+  # Commandes steami-*, serveur et page « Téléverser », sans l'image.
+  tests:
+    name: tests
+    timeout-minutes: 15
+    if: github.repository == 'steamicc/arduino-steami-devcontainer'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
       - name: Installe bats
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends bats
-
-      - name: Lint Python (ruff)
-        run: pipx run ruff==0.17.6 check --output-format=github .
 
       - name: Tests bats
         run: bats tests/
@@ -90,8 +99,8 @@ jobs:
           npm ci --ignore-scripts --no-audit --no-fund
           npm test
 
-  image:
-    name: build & smoke-test
+  build:
+    name: build
     # Plafond : une compilation qui dérive échoue au lieu de tourner 6 h (la
     # construction de l'image domine ; la boucle représentative des exemples
     # en série, prend quelques minutes).
@@ -165,3 +174,18 @@ jobs:
         if: steps.filtre.outputs.construire == 'false'
         run: |
           echo "::notice::aucune entrée de l'image modifiée : construction sautée"
+
+  # Tourne toujours : un check exigé sauté compterait comme réussi.
+  ci-ok:
+    name: ci-ok
+    needs: [lint, tests, build]
+    if: always() && github.repository == 'steamicc/arduino-steami-devcontainer'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Lit le résultat des autres jobs
+        env:
+          RESULTATS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "lint, tests, build : $RESULTATS"
+          [ "$RESULTATS" = "success success success" ]

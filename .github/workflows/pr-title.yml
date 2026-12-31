@@ -1,0 +1,33 @@
+name: PR title
+
+# Les PR sont fusionnées en squash : leur titre devient le message du commit sur
+# main. Le job `pr-title` est un check exigé : ne pas le renommer.
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  pr-title:
+    name: pr-title
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # Le titre passe par l'environnement, jamais par le texte du script.
+      - name: Contrôler le titre de la PR
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          regex='^(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)(\([^()]+\))?: [^[:space:]].*$'
+          if ! [[ "$PR_TITLE" =~ $regex ]]; then
+            echo "::error::Titre de PR refusé : « $PR_TITLE ». Forme attendue : type(portée): description"
+            exit 1
+          fi
+          echo "Titre accepté : $PR_TITLE"
