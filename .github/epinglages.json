@@ -2,6 +2,7 @@
   "titre": "chore: épingler {resume}",
   "checks": {
     "ci-ok": "devcontainer.yml",
+    "check-commit-messages": "check-commits.yml",
     "pr-title": "pr-title.yml"
   },
   "preparation": "npm ci --prefix .devcontainer/source/flasher --ignore-scripts --no-audit --no-fund",
