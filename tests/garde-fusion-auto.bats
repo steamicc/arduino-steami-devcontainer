@@ -5,7 +5,7 @@
 #
 # Le script est une copie à l'identique de la garde commune des dépôts steamicc :
 # son comportement est testé avec sa source. Ici, on vérifie que la copie n'a pas
-# été modifiée, et que publier-image l'appelle avec les deux checks exigés par le
+# été modifiée, et que publier-image l'appelle avec les trois checks exigés par le
 # ruleset « CI verte avant fusion ». Pour mettre la garde à jour : modifier la
 # source commune, recopier le fichier, puis changer REFERENCE ci-dessous.
 
@@ -16,7 +16,7 @@ REFERENCE=35c146bd209a4127ede43aabed5907e6e03c67c7efb0cbc4fa2ffda4cc10515d
 setup() {
   RACINE="$BATS_TEST_DIRNAME/.."
   SCRIPT="$RACINE/.github/scripts/garde-fusion-auto.sh"
-  APPEL='bash .github/scripts/garde-fusion-auto.sh "$GITHUB_REPOSITORY" "$PR" "$APP_SLUG" ci-ok pr-title'
+  APPEL='bash .github/scripts/garde-fusion-auto.sh "$GITHUB_REPOSITORY" "$PR" "$APP_SLUG" ci-ok check-commit-messages pr-title'
 }
 
 # etape <workflow> : le bloc de l'étape « Active la fusion automatique ».
@@ -76,7 +76,7 @@ jeton_workflows() {
   grep -qxF '          permission-workflows: write' "$RACINE/.github/workflows/$1"
 }
 
-@test "publier-image : la fusion automatique passe par la garde commune, avec les deux checks exigés" {
+@test "publier-image : la fusion automatique passe par la garde commune, avec les trois checks exigés" {
   appel_de_la_garde publier-image.yml
 }
 
