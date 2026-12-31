@@ -18,7 +18,7 @@ setup() {
   mkdir -p "$DEPOT/src" "$DEPOT/.steami"
   echo '[env:steami]' > "$DEPOT/platformio.ini"
   echo '{"programme":"src","taille":1}' > "$DEPOT/.steami/firmware.json"
-  cd "$DEPOT"
+  cd "$DEPOT" || return 1
 }
 
 teardown() {
@@ -29,8 +29,7 @@ teardown() {
 }
 
 attendre() {
-  local i
-  for i in $(seq 50); do
+  for _ in $(seq 50); do
     curl -fs "http://127.0.0.1:$PORT/$1" >"$TMP/reponse" 2>/dev/null && return 0
     sleep 0.1
   done

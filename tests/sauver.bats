@@ -17,7 +17,7 @@ setup() {
   git -C "$DEPOT" init -q -b main
   git -C "$DEPOT" add -A
   git -C "$DEPOT" commit -q -m init
-  cd "$DEPOT"
+  cd "$DEPOT" || return 1
 }
 
 teardown() {

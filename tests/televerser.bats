@@ -12,7 +12,7 @@ setup() {
   mkdir -p "$DEPOT/src"
   echo '[env:steami]' > "$DEPOT/platformio.ini"
   unset CODESPACE_NAME GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN STEAMI_PORT
-  cd "$DEPOT"
+  cd "$DEPOT" || return 1
 }
 
 teardown() {

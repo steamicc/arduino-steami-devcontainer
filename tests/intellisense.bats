@@ -2,6 +2,8 @@
 # Tests de la commande steami-intellisense.
 # Lancer : bats tests/intellisense.bats
 
+bats_require_minimum_version 1.5.0
+
 setup() {
   export GIT_AUTHOR_NAME=Test GIT_AUTHOR_EMAIL=test@example.org
   export GIT_COMMITTER_NAME=Test GIT_COMMITTER_EMAIL=test@example.org
@@ -27,7 +29,7 @@ JSON
   git -C "$DEPOT" init -q
   git -C "$DEPOT" add -A
   git -C "$DEPOT" commit -q -m init
-  cd "$DEPOT"
+  cd "$DEPOT" || return 1
 }
 
 teardown() {
@@ -51,7 +53,7 @@ teardown() {
   run steami-intellisense
   [ "$status" -eq 0 ]
   cmp -s "$STEAMI_CPP_PROPERTIES" .vscode/c_cpp_properties.json
-  ! grep -qxF ".vscode/c_cpp_properties.json" .git/info/exclude 2>/dev/null
+  run ! grep -qxF ".vscode/c_cpp_properties.json" .git/info/exclude 2>/dev/null
   [ -z "$(git status --porcelain)" ]
 }
 

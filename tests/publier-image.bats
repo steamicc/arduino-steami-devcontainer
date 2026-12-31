@@ -16,7 +16,7 @@ setup() {
   echo 'echo smoke' > "$DEPOT/.devcontainer/smoke-test.sh"
   echo '# Dépôt de test' > "$DEPOT/README.md"
   git -C "$DEPOT" init -q -b main
-  cd "$DEPOT"
+  cd "$DEPOT" || return 1
 }
 
 teardown() {
@@ -470,7 +470,7 @@ pr_json() { # <numéro> <état> <auteur> [<fork : true|false>]
   [ "$status" -eq 2 ]
 }
 
-ROBOT=123+mon-app[bot]@users.noreply.github.com
+ROBOT="123+mon-app[bot]@users.noreply.github.com"
 
 # Commit sur la branche courante, avec l'auteur donné.
 commit_de() { # <courriel> <message> [<fichier>]
