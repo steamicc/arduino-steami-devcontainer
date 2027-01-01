@@ -10,7 +10,7 @@
     "test": "npm run build && node --test ../../../tests/*.test.mjs"
   },
   "dependencies": {
-    "@steamicc/board-connection": "0.23.2",
+    "@steamicc/board-connection": "0.24.0",
     "@steamicc/docusaurus-steami": "0.20.0",
     "dapjs": "2.3.0",
     "react": "19.3.1",
