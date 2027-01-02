@@ -11,7 +11,7 @@
   },
   "dependencies": {
     "@steamicc/board-connection": "0.24.0",
-    "@steamicc/docusaurus-steami": "0.20.0",
+    "@steamicc/docusaurus-steami": "0.20.1",
     "dapjs": "2.3.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
